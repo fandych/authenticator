@@ -165,7 +165,11 @@ struct Index {
 
   private showSuccessToast(message: string): void {
     this.statusMessage = '';
-    this.getUIContext().getPromptAction().showToast({ message, duration: 2000 });
+    try {
+      this.getUIContext().getPromptAction().showToast({ message, duration: 2000 });
+    } catch (error) {
+      this.statusMessage = `${message} (${this.errorMessage(error)})`;
+    }
   }
 
   private customIconSource(iconValue: string): string {
@@ -267,7 +271,7 @@ struct Index {
       return '全部';
     }
     if (this.selectedCategoryId === '__uncategorized__') {
-      return '未分类';
+      return '未分组';
     }
     const category = this.vault.categories.find((item) => item.id === this.selectedCategoryId);
     return category === undefined ? '全部' : category.name;
@@ -402,7 +406,7 @@ struct Index {
   private async createCategory(): Promise<void> {
     const name = this.categoryName.trim();
     if (name.length === 0) {
-      this.statusMessage = '请输入分类名称。';
+      this.statusMessage = '请输入分组名称。';
       return;
     }
     const category: AuthenticatorCategory = {
@@ -415,7 +419,7 @@ struct Index {
       categories.push(category);
       await this.saveVault(copyVault(this.vault, this.vault.authenticators, categories));
       this.categoryName = '';
-      this.showSuccessToast('分类已添加。');
+      this.showSuccessToast('分组已添加。');
     } catch (error) {
       this.statusMessage = this.errorMessage(error);
     }
@@ -436,7 +440,7 @@ struct Index {
       if (this.selectedCategoryId === categoryId) {
         this.selectedCategoryId = '';
       }
-      this.showSuccessToast('分类已删除，账号已移至未分类。');
+      this.showSuccessToast('分组已删除，账号已移至未分组。');
     } catch (error) {
       this.statusMessage = this.errorMessage(error);
     }
@@ -795,32 +799,40 @@ struct Index {
 
   private readFile(uri: string, maximumSize: number = 16 * 1024 * 1024,
     fileType: string = 'backup'): Uint8Array {
-    const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
     try {
-      const stat = fileIo.statSync(file.fd);
-      if (stat.size <= 0 || stat.size > maximumSize) {
-        throw new Error(`The selected ${fileType} is empty or too large.`);
+      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+      try {
+        const stat = fileIo.statSync(file.fd);
+        if (stat.size <= 0 || stat.size > maximumSize) {
+          throw new Error(`The selected ${fileType} is empty or too large.`);
+        }
+        const buffer = new ArrayBuffer(stat.size);
+        const bytesRead = fileIo.readSync(file.fd, buffer);
+        if (bytesRead !== stat.size) {
+          throw new Error(`The selected ${fileType} could not be read completely.`);
+        }
+        return new Uint8Array(buffer);
+      } finally {
+        fileIo.closeSync(file);
       }
-      const buffer = new ArrayBuffer(stat.size);
-      const bytesRead = fileIo.readSync(file.fd, buffer);
-      if (bytesRead !== stat.size) {
-        throw new Error(`The selected ${fileType} could not be read completely.`);
-      }
-      return new Uint8Array(buffer);
-    } finally {
-      fileIo.closeSync(file);
+    } catch (error) {
+      throw new Error(`Unable to read the selected ${fileType}: ${this.errorMessage(error)}`);
     }
   }
 
   private writeFile(uri: string, bytes: Uint8Array): void {
-    const file = fileIo.openSync(uri, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
     try {
-      const bytesWritten = fileIo.writeSync(file.fd, bytes.buffer);
-      if (bytesWritten !== bytes.length) {
-        throw new Error('The backup file could not be written completely.');
+      const file = fileIo.openSync(uri, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+      try {
+        const bytesWritten = fileIo.writeSync(file.fd, bytes.buffer);
+        if (bytesWritten !== bytes.length) {
+          throw new Error('The backup file could not be written completely.');
+        }
+      } finally {
+        fileIo.closeSync(file);
       }
-    } finally {
-      fileIo.closeSync(file);
+    } catch (error) {
+      throw new Error(`Unable to write the backup file: ${this.errorMessage(error)}`);
     }
   }
 
@@ -1184,7 +1196,7 @@ struct Index {
       await this.saveVault(copyVault(this.vault, authenticators));
       this.categoryAssignmentId = '';
       this.accountMenuId = '';
-      this.showSuccessToast('分类已更新。');
+      this.showSuccessToast('分组已更新。');
     } catch (error) {
       this.statusMessage = this.errorMessage(error);
     }
@@ -1193,11 +1205,11 @@ struct Index {
   private async createCategoryForAssignment(item: AuthenticatorRecord): Promise<void> {
     const name = this.assignmentCategoryName.trim();
     if (name.length === 0) {
-      this.statusMessage = '请输入分类名称。';
+      this.statusMessage = '请输入分组名称。';
       return;
     }
     if (this.vault.categories.some((category) => category.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      this.statusMessage = '该分类已存在。';
+      this.statusMessage = '该分组已存在。';
       return;
     }
     const category: AuthenticatorCategory = {
@@ -1217,7 +1229,7 @@ struct Index {
       await this.saveVault(copyVault(this.vault, authenticators, categories));
       this.assignmentCategoryName = '';
       this.categoryAssignmentId = '';
-      this.showSuccessToast('分类已添加并指定。');
+      this.showSuccessToast('分组已添加并指定。');
     } catch (error) {
       this.statusMessage = this.errorMessage(error);
     }
@@ -1621,7 +1633,7 @@ struct Index {
             .fontColor(this.primaryTextColor());
           Text(this.vault.authenticators.length === 0
             ? '如果您是第一次使用，请从下方开始添加，或导入现有验证器。'
-            : '试试其他搜索内容或分类。')
+            : '试试其他搜索内容或分组。')
             .fontSize(14)
             .fontColor(this.secondaryTextColor())
             .textAlign(TextAlign.Center);
@@ -1778,7 +1790,7 @@ struct Index {
         });
         Row({ space: 20 }) {
           Text('◈').fontSize(24).fontColor(this.primaryTextColor());
-          Text('分类').fontSize(18).fontColor(this.primaryTextColor());
+          Text('分组').fontSize(18).fontColor(this.primaryTextColor());
         }
         .width('100%')
         .height(52)
@@ -1841,7 +1853,7 @@ struct Index {
       Blank().layoutWeight(1).onClick(() => this.showCategoryMenu = false);
       Column() {
         this.sheetHandle();
-        Text('选择分类')
+        Text('选择分组')
           .width('100%')
           .fontSize(20)
           .fontWeight(FontWeight.Medium)
@@ -2152,7 +2164,7 @@ struct Index {
             });
             Row({ space: 20 }) {
               Text('◈').fontSize(24).fontColor(this.primaryTextColor());
-              Text('指定分类').fontSize(18).fontColor(this.primaryTextColor());
+              Text('指定分组').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
             .height(56)
@@ -2259,7 +2271,7 @@ struct Index {
       Blank().layoutWeight(1).onClick(() => this.categoryAssignmentId = '');
       Column() {
         this.sheetHandle();
-        Text('指定分类')
+        Text('指定分组')
           .width('100%')
           .fontSize(22)
           .fontWeight(FontWeight.Medium)
@@ -2269,7 +2281,7 @@ struct Index {
         ForEach(this.vault.authenticators.filter((item: AuthenticatorRecord) => item.id === this.categoryAssignmentId),
           (item: AuthenticatorRecord) => {
             Row({ space: 8 }) {
-              TextInput({ placeholder: '新分类名称', text: this.assignmentCategoryName })
+              TextInput({ placeholder: '新分组名称', text: this.assignmentCategoryName })
                 .layoutWeight(1)
                 .height(48)
                 .fontSize(16)
@@ -2290,7 +2302,7 @@ struct Index {
             Scroll() {
               Column() {
                 Row() {
-                  Text('未分类')
+                  Text('未分组')
                     .fontSize(18)
                     .fontColor(this.primaryTextColor())
                     .layoutWeight(1);
@@ -2358,7 +2370,7 @@ struct Index {
               this.settingsPage = 'main';
             }
           });
-        Text(this.settingsPage === 'categories' ? '分类' : this.settingsPage === 'backup' ? '备份' :
+        Text(this.settingsPage === 'categories' ? '分组' : this.settingsPage === 'backup' ? '备份' :
           this.settingsPage === 'icons' ? '图标包' : '设置')
           .fontSize(22)
           .fontWeight(FontWeight.Medium)
@@ -2517,10 +2529,10 @@ struct Index {
         .padding({ left: 20, right: 20, top: 16, bottom: 16 });
         Row() {
           Column({ space: 4 }) {
-            Text('分类')
+            Text('分组')
               .fontSize(16)
               .fontColor(this.primaryTextColor());
-            Text('管理验证器分类')
+            Text('管理验证器分组')
               .fontSize(14)
               .fontColor(this.secondaryTextColor());
           }
@@ -2577,11 +2589,11 @@ struct Index {
   private categoriesSettingsContent() {
     Scroll() {
       Column({ space: 12 }) {
-        Text('管理验证器分类')
+        Text('管理验证器分组')
           .fontSize(14)
           .fontColor(this.secondaryTextColor());
         Row({ space: 8 }) {
-          TextInput({ placeholder: '分类名称', text: this.categoryName })
+          TextInput({ placeholder: '分组名称', text: this.categoryName })
             .layoutWeight(1)
             .fontSize(16)
             .backgroundColor('transparent')
@@ -2620,7 +2632,7 @@ struct Index {
           .borderRadius(8);
         }, (category: AuthenticatorCategory) => category.id);
         if (this.vault.categories.length === 0) {
-          Text('尚未创建分类。')
+          Text('尚未创建分组。')
             .fontSize(14)
             .fontColor(this.secondaryTextColor());
         }
@@ -3091,7 +3103,7 @@ struct Index {
                   .fontSize(16)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.primaryTextColor());
-                Text('确认发行方、用户名和密钥正确后点击“添加”。如需整理账号，可在账号菜单的“指定分类”中新建分类并直接分配。')
+                Text('确认发行方、用户名和密钥正确后点击“添加”。如需整理账号，可在账号菜单的“指定分组”中新建分组并直接分配。')
                   .fontSize(14)
                   .fontColor(this.secondaryTextColor());
               }
@@ -3274,12 +3286,12 @@ struct Index {
                   this.setEditor({ counter: Number(value) });
                 });
             }
-            Text('分类')
+            Text('分组')
               .fontSize(14)
               .fontColor(this.secondaryTextColor());
             Scroll() {
               Row({ space: 8 }) {
-                Button('未分类')
+                Button('未分组')
                   .backgroundColor(this.editor.categoryId.length === 0 ? this.accentSoftColor() : this.surfaceColor())
                   .fontColor(this.editor.categoryId.length === 0 ? this.onAccentSoftColor() : this.primaryTextColor())
                   .onClick(() => this.setEditor({ categoryId: '' }));

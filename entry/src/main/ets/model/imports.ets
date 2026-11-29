@@ -10,6 +10,7 @@ import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import * as kdbxweb from 'kdbxweb';
 import { ohosArgon2 } from 'kdbxweb/src/main/ets/crypto/argon2-rs';
+import { requireKeyDerivation, requireSymmetricEncryption } from './cryptoCapabilities';
 import { xchacha20poly1305 } from './noble-ciphers/chacha.js';
 import { AuthenticatorRecord, AuthenticatorType, categoryIdForName, createAuthenticator, emptyVault, OtpAlgorithm, parseOtpUri, toBase32Bytes, utf8Bytes, validateAuthenticator, VaultData } from './otp';
 import { iconKeyForIssuer } from './iconresolver';
@@ -123,6 +124,7 @@ async function convertAndOtp(data: Uint8Array, password: string): Promise<Extern
     if (password.length === 0) {
       throw new ImportPasswordRequiredError();
     }
+    requireSymmetricEncryption();
     if (data.length < 4 + 12 + 12 + 16) {
       throw new Error('The andOTP encrypted backup is incomplete.');
     }
@@ -180,6 +182,7 @@ async function convertFreeOtp(data: Uint8Array, password: string): Promise<Exter
   if (password.length === 0) {
     throw new ImportPasswordRequiredError();
   }
+  requireSymmetricEncryption();
   const serialized = parseFreeOtpStringMap(data);
   const masterText = serialized.get('masterKey');
   if (masterText === undefined) {
@@ -673,6 +676,7 @@ async function convertAegis(data: Uint8Array, password: string): Promise<Externa
 
 async function decryptAegisDatabase(root: Record<string, Object>, encryptedDatabase: string,
   password: string): Promise<Record<string, Object>> {
+  requireSymmetricEncryption();
   const header = asRecord(root['header']);
   const headerParams = asRecord(header['params']);
   const slots = header['slots'];
@@ -726,6 +730,7 @@ async function convertTwoFas(data: Uint8Array, password: string): Promise<Extern
     if (password.length === 0) {
       throw new ImportPasswordRequiredError();
     }
+    requireSymmetricEncryption();
     const parts = stringValue(root['servicesEncrypted']).split(':');
     if (parts.length !== 3) {
       throw new Error('The encrypted 2FAS backup has an invalid format.');
@@ -796,6 +801,7 @@ async function convertTotpAuthenticator(data: Uint8Array, password: string): Pro
   if (password.length === 0) {
     throw new ImportPasswordRequiredError();
   }
+  requireSymmetricEncryption();
   const encoded = TEXT_DECODER.decodeToString(data).trim();
   const encrypted = BASE64.decodeSync(encoded);
   const key = sha256(utf8Bytes(password)) as Uint8Array;
@@ -855,8 +861,12 @@ async function convertAuthenticatorPlus(data: Uint8Array, password: string,
   }
   const fileName = `authenticator-plus-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}.db`;
   const databaseDirectory = `${context.databaseDir}/rdb`;
-  if (!fileIo.accessSync(databaseDirectory)) {
-    fileIo.mkdirSync(databaseDirectory);
+  try {
+    if (!fileIo.accessSync(databaseDirectory)) {
+      fileIo.mkdirSync(databaseDirectory);
+    }
+  } catch (error) {
+    throw new Error(`Unable to prepare the temporary database directory: ${errorText(error)}`);
   }
   const databasePath = `${databaseDirectory}/${fileName}`;
   let temporaryFileCreated = false;
@@ -876,7 +886,11 @@ async function convertAuthenticatorPlus(data: Uint8Array, password: string,
     }
   } catch (error) {
     if (temporaryFileCreated) {
-      fileIo.unlinkSync(databasePath);
+      try {
+        fileIo.unlinkSync(databasePath);
+      } catch (cleanupError) {
+        throw new Error(`Unable to remove the temporary database after ${errorText(error)}: ${errorText(cleanupError)}`);
+      }
     }
     if (error instanceof Error) {
       throw error;
@@ -970,19 +984,29 @@ async function convertAuthenticatorPlus(data: Uint8Array, password: string,
   } finally {
     try {
       await store?.close();
+    } catch (error) {
+      throw new Error(`Unable to close the temporary Authenticator Plus database: ${errorText(error)}`);
     } finally {
       passwordBytes.fill(0);
-      for (const temporaryPath of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
-        if (fileIo.accessSync(temporaryPath)) {
-          fileIo.unlinkSync(temporaryPath);
+      try {
+        for (const temporaryPath of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
+          if (fileIo.accessSync(temporaryPath)) {
+            fileIo.unlinkSync(temporaryPath);
+          }
         }
+      } catch (error) {
+        throw new Error(`Unable to remove temporary Authenticator Plus database files: ${errorText(error)}`);
       }
     }
   }
 }
 
 function readColumnString(rows: relationalStore.ResultSet, index: number): string {
-  return index < 0 ? '' : rows.getString(index);
+  try {
+    return index < 0 ? '' : rows.getString(index);
+  } catch (error) {
+    throw new Error(`Unable to read a database column: ${errorText(error)}`);
+  }
 }
 
 function convertUriList(data: Uint8Array): ExternalImportResult {
@@ -1135,6 +1159,7 @@ async function convertBitwarden(data: Uint8Array, password: string): Promise<Ext
     if (password.length === 0) {
       throw new ImportPasswordRequiredError();
     }
+    requireSymmetricEncryption();
     const saltText = stringValue(root['salt']);
     const saltBytes = utf8Bytes(saltText);
     const kdfType = numberValue(root['kdfType'], -1);
@@ -1441,16 +1466,21 @@ async function derivePbkdf2(password: string, salt: Uint8Array, iterations: numb
     !Number.isInteger(keySize) || keySize < 1 || keySize > 64) {
     throw new Error('The backup contains unsafe key derivation parameters.');
   }
-  const kdf = cryptoFramework.createKdf(`PBKDF2|${hash}`);
-  const spec: cryptoFramework.PBKDF2Spec = {
-    algName: 'PBKDF2',
-    password,
-    salt,
-    iterations,
-    keySize
-  };
-  const result = await kdf.generateSecret(spec);
-  return result.data;
+  requireKeyDerivation();
+  try {
+    const kdf = cryptoFramework.createKdf(`PBKDF2|${hash}`);
+    const spec: cryptoFramework.PBKDF2Spec = {
+      algName: 'PBKDF2',
+      password,
+      salt,
+      iterations,
+      keySize
+    };
+    const result = await kdf.generateSecret(spec);
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to derive the import key with PBKDF2: ${errorText(error)}`);
+  }
 }
 
 @Concurrent
@@ -1493,6 +1523,8 @@ async function deriveArgon2id(password: string, salt: Uint8Array, iterations: nu
   try {
     result = await taskpool.execute(deriveImportArgon2Task, passwordBuffer, saltBuffer,
       iterations, memoryKiB, parallelism);
+  } catch (error) {
+    throw new Error(`Unable to derive the import key: ${errorText(error)}`);
   } finally {
     passwordBytes.fill(0);
   }
@@ -1508,20 +1540,25 @@ async function deriveScrypt(password: string, salt: Uint8Array, n: number, r: nu
     !Number.isInteger(r) || r < 1 || r > 32 || !Number.isInteger(p) || p < 1 || p > 16) {
     throw new Error('The Aegis backup contains unsafe scrypt parameters.');
   }
+  requireKeyDerivation();
   const maxMemory = Math.min(256 * 1024 * 1024, Math.max(32 * 1024 * 1024, n * r * 256));
-  const kdf = cryptoFramework.createKdf('SCRYPT');
-  const spec: cryptoFramework.ScryptSpec = {
-    algName: 'SCRYPT',
-    passphrase: password,
-    salt,
-    n,
-    r,
-    p,
-    maxMemory,
-    keySize
-  };
-  const result = await kdf.generateSecret(spec);
-  return result.data;
+  try {
+    const kdf = cryptoFramework.createKdf('SCRYPT');
+    const spec: cryptoFramework.ScryptSpec = {
+      algName: 'SCRYPT',
+      passphrase: password,
+      salt,
+      n,
+      r,
+      p,
+      maxMemory,
+      keySize
+    };
+    const result = await kdf.generateSecret(spec);
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to derive the import key with scrypt: ${errorText(error)}`);
+  }
 }
 
 async function decryptAesGcm(keyBytes: Uint8Array, iv: Uint8Array, encrypted: Uint8Array,
@@ -1538,33 +1575,43 @@ async function decryptAesGcm(keyBytes: Uint8Array, iv: Uint8Array, encrypted: Ui
   if (tag.length < 4 || tag.length > 16 || (tag.length !== 4 && tag.length !== 8 && tag.length < 12)) {
     throw new Error('The encrypted backup is incomplete.');
   }
-  const generator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await generator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
-  const params: cryptoFramework.GcmParamsSpec = {
-    algName: 'GcmParamsSpec',
-    iv: { data: iv },
-    aad: { data: aad },
-    authTag: { data: tag }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
-  const result = await cipher.doFinal({ data: ciphertext });
-  return result.data;
+  requireSymmetricEncryption();
+  try {
+    const generator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await generator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
+    const params: cryptoFramework.GcmParamsSpec = {
+      algName: 'GcmParamsSpec',
+      iv: { data: iv },
+      aad: { data: aad },
+      authTag: { data: tag }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+    const result = await cipher.doFinal({ data: ciphertext });
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to decrypt the import with AES-GCM: ${errorText(error)}`);
+  }
 }
 
 async function decryptAesCbc(keyBytes: Uint8Array, iv: Uint8Array, ciphertext: Uint8Array): Promise<Uint8Array> {
   if (keyBytes.length !== 32 || iv.length !== 16 || ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
     throw new Error('The encrypted backup contains invalid AES-CBC parameters.');
   }
-  const generator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await generator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
-  const params: cryptoFramework.IvParamsSpec = {
-    algName: 'IvParamsSpec',
-    iv: { data: iv }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
-  return (await cipher.doFinal({ data: ciphertext })).data;
+  requireSymmetricEncryption();
+  try {
+    const generator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await generator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
+    const params: cryptoFramework.IvParamsSpec = {
+      algName: 'IvParamsSpec',
+      iv: { data: iv }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+    return (await cipher.doFinal({ data: ciphertext })).data;
+  } catch (error) {
+    throw new Error(`Unable to decrypt the import with AES-CBC: ${errorText(error)}`);
+  }
 }
 
 async function decryptXChaCha20Poly1305(keyBytes: Uint8Array, nonce: Uint8Array,

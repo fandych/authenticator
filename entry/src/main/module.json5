@@ -2,7 +2,7 @@
   "module": {
     "name": "entry",
     "type": "entry",
-    "description": "$string:module_desc",
+    "description": "$string:authenticator_module_desc",
     "mainElement": "EntryAbility",
     "deviceTypes": [
       "phone",

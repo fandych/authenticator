@@ -37,12 +37,33 @@ export class VaultStore {
   }
 
   static async open(context: common.UIAbilityContext): Promise<VaultStore> {
-    const preferencesStore = await preferences.getPreferences(context, PREFERENCES_NAME);
-    return new VaultStore(preferencesStore);
+    try {
+      const preferencesStore = await preferences.getPreferences(context, PREFERENCES_NAME);
+      return new VaultStore(preferencesStore);
+    } catch (error) {
+      throw new Error(`Unable to open the local data store: ${error}`);
+    }
+  }
+
+  private async read(key: string, defaultValue: preferences.ValueType): Promise<preferences.ValueType> {
+    try {
+      return await this.preferencesStore.get(key, defaultValue);
+    } catch (error) {
+      throw new Error(`Unable to read local data (${key}): ${error}`);
+    }
+  }
+
+  private async write(key: string, value: preferences.ValueType): Promise<void> {
+    try {
+      await this.preferencesStore.put(key, value);
+      await this.preferencesStore.flush();
+    } catch (error) {
+      throw new Error(`Unable to save local data (${key}): ${error}`);
+    }
   }
 
   async load(): Promise<VaultData> {
-    const storedValue = await this.preferencesStore.get(VAULT_KEY, '');
+    const storedValue = await this.read(VAULT_KEY, '');
     if (typeof storedValue !== 'string') {
       throw new Error('Stored authenticator data has an invalid format.');
     }
@@ -60,13 +81,12 @@ export class VaultStore {
 
   async save(vault: VaultData): Promise<VaultData> {
     const validated = this.validateVault(vault);
-    await this.preferencesStore.put(VAULT_KEY, JSON.stringify(validated));
-    await this.preferencesStore.flush();
+    await this.write(VAULT_KEY, JSON.stringify(validated));
     return validated;
   }
 
   async loadDarkMode(): Promise<boolean> {
-    const value = await this.preferencesStore.get('darkMode', false);
+    const value = await this.read('darkMode', false);
     if (typeof value !== 'boolean') {
       throw new Error('Stored appearance setting has an invalid format.');
     }
@@ -74,12 +94,11 @@ export class VaultStore {
   }
 
   async saveDarkMode(enabled: boolean): Promise<void> {
-    await this.preferencesStore.put('darkMode', enabled);
-    await this.preferencesStore.flush();
+    await this.write('darkMode', enabled);
   }
 
   async loadAppPreferences(): Promise<AppPreferences> {
-    const storedValue = await this.preferencesStore.get(APP_PREFERENCES_KEY, '');
+    const storedValue = await this.read(APP_PREFERENCES_KEY, '');
     if (typeof storedValue !== 'string') {
       throw new Error('Stored application preferences have an invalid format.');
     }
@@ -127,12 +146,11 @@ export class VaultStore {
       typeof value.lockOrdering !== 'boolean') {
       throw new Error('Application preferences contain an unsupported value.');
     }
-    await this.preferencesStore.put(APP_PREFERENCES_KEY, JSON.stringify(value));
-    await this.preferencesStore.flush();
+    await this.write(APP_PREFERENCES_KEY, JSON.stringify(value));
   }
 
   async loadIconPacks(): Promise<Array<IconPack>> {
-    const storedValue = await this.preferencesStore.get(ICON_PACKS_KEY, '');
+    const storedValue = await this.read(ICON_PACKS_KEY, '');
     if (typeof storedValue !== 'string') {
       throw new Error('Stored icon-pack data has an invalid format.');
     }
@@ -148,8 +166,7 @@ export class VaultStore {
 
   async saveIconPacks(iconPacks: Array<IconPack>): Promise<void> {
     const validated = this.validateIconPacks(iconPacks);
-    await this.preferencesStore.put(ICON_PACKS_KEY, JSON.stringify(validated));
-    await this.preferencesStore.flush();
+    await this.write(ICON_PACKS_KEY, JSON.stringify(validated));
   }
 
   private validateVault(vault: VaultData): VaultData {

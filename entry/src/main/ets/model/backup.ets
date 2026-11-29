@@ -4,6 +4,7 @@ import util from '@ohos.util';
 import { AuthenticatorCategory, AuthenticatorType, OtpAlgorithm, utf8Bytes, VaultData } from './otp';
 import { parseAuthProBackup } from './backupParser';
 import { ohosArgon2 } from 'kdbxweb/src/main/ets/crypto/argon2-rs';
+import { requireKeyDerivation, requireSecureRandom, requireSymmetricEncryption } from './cryptoCapabilities';
 
 const STRONG_HEADER = 'AUTHENTICATORPRO';
 const LEGACY_HEADER = 'AuthenticatorPro';
@@ -173,7 +174,12 @@ async function parseFunBackupOffThread(cleartext: Uint8Array): Promise<VaultData
   }
   const buffer = new ArrayBuffer(cleartext.length);
   new Uint8Array(buffer).set(cleartext);
-  const result: Object = await taskpool.execute(parseFunBackupTask, buffer);
+  let result: Object;
+  try {
+    result = await taskpool.execute(parseFunBackupTask, buffer);
+  } catch (error) {
+    throw new Error(`The selected FUN backup could not be parsed: ${error}`);
+  }
   if (!isVaultData(result)) {
     throw new Error('The selected FUN backup could not be parsed.');
   }
@@ -237,7 +243,12 @@ async function parseBackupOffThread(cleartext: Uint8Array): Promise<VaultData> {
   }
   const buffer = new ArrayBuffer(cleartext.length);
   new Uint8Array(buffer).set(cleartext);
-  const result: Object = await taskpool.execute(parseBackupTask, buffer);
+  let result: Object;
+  try {
+    result = await taskpool.execute(parseBackupTask, buffer);
+  } catch (error) {
+    throw new Error(`The selected backup could not be parsed: ${error}`);
+  }
   if (!isVaultData(result)) {
     throw new Error('The selected backup could not be parsed.');
   }
@@ -347,86 +358,116 @@ function createBackupDocument(vault: VaultData): BackupDocument {
 }
 
 async function deriveLegacyKey(password: string, salt: Uint8Array): Promise<Uint8Array> {
-  const kdf = cryptoFramework.createKdf('PBKDF2|SHA1');
-  const spec: cryptoFramework.PBKDF2Spec = {
-    algName: 'PBKDF2',
-    password,
-    salt,
-    iterations: 64000,
-    keySize: 32
-  };
-  const result = await kdf.generateSecret(spec);
-  return result.data;
+  requireKeyDerivation();
+  try {
+    const kdf = cryptoFramework.createKdf('PBKDF2|SHA1');
+    const spec: cryptoFramework.PBKDF2Spec = {
+      algName: 'PBKDF2',
+      password,
+      salt,
+      iterations: 64000,
+      keySize: 32
+    };
+    const result = await kdf.generateSecret(spec);
+    return result.data;
+  } catch (error) {
+    throw new Error(`Failed to derive the legacy backup key: ${error}`);
+  }
 }
 
 async function encryptGcm(keyBytes: Uint8Array, iv: Uint8Array, plaintext: Uint8Array): Promise<Uint8Array> {
-  const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await keyGenerator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
-  const params: cryptoFramework.GcmParamsSpec = {
-    algName: 'GcmParamsSpec',
-    iv: { data: iv },
-    aad: { data: new Uint8Array(0) },
-    authTag: { data: new Uint8Array(0) }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, key, params);
-  const result = await cipher.doFinal({ data: plaintext });
-  return result.data;
+  requireSymmetricEncryption();
+  try {
+    const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await keyGenerator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
+    const params: cryptoFramework.GcmParamsSpec = {
+      algName: 'GcmParamsSpec',
+      iv: { data: iv },
+      aad: { data: new Uint8Array(0) },
+      authTag: { data: new Uint8Array(0) }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, key, params);
+    const result = await cipher.doFinal({ data: plaintext });
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to encrypt the backup: ${error}`);
+  }
 }
 
 async function decryptGcm(keyBytes: Uint8Array, iv: Uint8Array, ciphertext: Uint8Array,
   tag: Uint8Array): Promise<Uint8Array> {
-  const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await keyGenerator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
-  const params: cryptoFramework.GcmParamsSpec = {
-    algName: 'GcmParamsSpec',
-    iv: { data: iv },
-    aad: { data: new Uint8Array(0) },
-    authTag: { data: tag }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+  requireSymmetricEncryption();
   try {
-    const result = await cipher.doFinal({ data: ciphertext });
-    return result.data;
-  } catch {
-    throw new Error('The password is incorrect or the backup is damaged.');
+    const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await keyGenerator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|GCM|NoPadding');
+    const params: cryptoFramework.GcmParamsSpec = {
+      algName: 'GcmParamsSpec',
+      iv: { data: iv },
+      aad: { data: new Uint8Array(0) },
+      authTag: { data: tag }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+    try {
+      const result = await cipher.doFinal({ data: ciphertext });
+      return result.data;
+    } catch {
+      throw new Error('The password is incorrect or the backup is damaged.');
+    }
+  } catch (error) {
+    throw new Error(`Unable to decrypt the backup: ${error}`);
   }
 }
 
 async function encryptCbc(keyBytes: Uint8Array, iv: Uint8Array, plaintext: Uint8Array): Promise<Uint8Array> {
-  const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await keyGenerator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
-  const params: cryptoFramework.IvParamsSpec = {
-    algName: 'IvParamsSpec',
-    iv: { data: iv }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, key, params);
-  const result = await cipher.doFinal({ data: plaintext });
-  return result.data;
+  requireSymmetricEncryption();
+  try {
+    const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await keyGenerator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
+    const params: cryptoFramework.IvParamsSpec = {
+      algName: 'IvParamsSpec',
+      iv: { data: iv }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, key, params);
+    const result = await cipher.doFinal({ data: plaintext });
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to encrypt the legacy backup: ${error}`);
+  }
 }
 
 async function decryptCbc(keyBytes: Uint8Array, iv: Uint8Array, ciphertext: Uint8Array): Promise<Uint8Array> {
-  const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
-  const key = await keyGenerator.convertKey({ data: keyBytes });
-  const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
-  const params: cryptoFramework.IvParamsSpec = {
-    algName: 'IvParamsSpec',
-    iv: { data: iv }
-  };
-  await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+  requireSymmetricEncryption();
   try {
-    const result = await cipher.doFinal({ data: ciphertext });
-    return result.data;
-  } catch {
-    throw new Error('The password is incorrect or the backup is damaged.');
+    const keyGenerator = cryptoFramework.createSymKeyGenerator('AES256');
+    const key = await keyGenerator.convertKey({ data: keyBytes });
+    const cipher = cryptoFramework.createCipher('AES256|CBC|PKCS7');
+    const params: cryptoFramework.IvParamsSpec = {
+      algName: 'IvParamsSpec',
+      iv: { data: iv }
+    };
+    await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, key, params);
+    try {
+      const result = await cipher.doFinal({ data: ciphertext });
+      return result.data;
+    } catch {
+      throw new Error('The password is incorrect or the backup is damaged.');
+    }
+  } catch (error) {
+    throw new Error(`Unable to decrypt the legacy backup: ${error}`);
   }
 }
 
 function randomBytes(length: number): Uint8Array {
-  const result = cryptoFramework.createRandom().generateRandomSync(length);
-  return result.data;
+  requireSecureRandom();
+  try {
+    const result = cryptoFramework.createRandom().generateRandomSync(length);
+    return result.data;
+  } catch (error) {
+    throw new Error(`Unable to generate secure random bytes: ${error}`);
+  }
 }
 
 function numberForType(type: AuthenticatorType): number {
