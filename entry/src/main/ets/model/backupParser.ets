@@ -7,7 +7,7 @@ interface BackupCategoryLink {
 }
 
 export function parseAuthProBackup(cleartext: Uint8Array): VaultData {
-  const text = new util.TextDecoder('utf-8').decodeToString(cleartext);
+  const text = new util.TextDecoder('utf-8').decodeToString(cleartext).replace(/^\uFEFF/, '');
   const parsed = JSON.parse(text) as Record<string, Object>;
   const rawAuthenticators = parsed['Authenticators'];
   const rawCategories = parsed['Categories'];

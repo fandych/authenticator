@@ -287,6 +287,36 @@ export function authenticatorUri(record: AuthenticatorRecord): string {
   return `otpauth://${scheme}/${encodeURIComponent(label)}?${parameters.join('&')}`;
 }
 
+export function exportOtpUriList(records: Array<AuthenticatorRecord>): string {
+  if (records.length === 0) {
+    throw new Error('没有账号可导出。');
+  }
+  const lines: Array<string> = [];
+  for (let index = 0; index < records.length; index++) {
+    const record = records[index];
+    let uri = authenticatorUri(record);
+    const label = encodeURIComponent(`${record.issuer.trim()}:${record.username}`);
+    if (record.type === 'mOTP') {
+      uri = `motp://${label}?secret=${encodeURIComponent(record.secret)}`;
+    } else {
+      const slash = uri.indexOf('/', 'otpauth://'.length);
+      const question = uri.indexOf('?', slash);
+      uri = `${uri.substring(0, slash + 1)}${label}${uri.substring(question)}`;
+    }
+    const parsed = parseOtpUri(uri).authenticator;
+    if (parsed.type !== record.type || parsed.issuer !== record.issuer.trim() ||
+      parsed.username !== record.username || parsed.secret !== normaliseSecret(record.type, record.secret) ||
+      ((record.type === 'TOTP' || record.type === 'HOTP') &&
+        (parsed.algorithm !== record.algorithm || parsed.digits !== record.digits)) ||
+      (record.type === 'TOTP' && parsed.period !== record.period) ||
+      (record.type === 'HOTP' && parsed.counter !== record.counter)) {
+      throw new Error(`第 ${index + 1} 个账号无法完整表示为 URL，请使用 FUN 加密备份。`);
+    }
+    lines.push(uri);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 export function validateAuthenticator(record: AuthenticatorRecord): AuthenticatorRecord {
   const issuer = record.issuer.trim();
   const username = record.username.trim();

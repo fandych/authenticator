@@ -21,4 +21,6 @@ The vendored ChaCha/XChaCha implementation in `entry/src/main/ets/model/noble-ci
 
 ## Artwork
 
+The `mdi-*.svg` interface icons are [Material Design Icons by Pictogrammers](https://icon-sets.iconify.design/mdi/), obtained from Iconify and licensed under Apache 2.0; see [the Apache 2.0 license](./third_party/flate2-LICENSE-APACHE). The SVG fill colors were adapted for the app's themes.
+
 The default account icon catalog contains 1,030 PNG assets (793 light variants and 237 dark variants) from the `icons` directory of the upstream Stratum Authenticator project. These service marks remain subject to their respective owners' trademark and asset terms; the source project and its GPL-3.0 license are identified above.

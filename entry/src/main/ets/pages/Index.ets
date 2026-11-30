@@ -2,14 +2,16 @@ import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
-import { AuthenticatorCategory, AuthenticatorPatch, AuthenticatorRecord, AuthenticatorType, authenticatorUri, categoryIdForName, computeOtp, copyAuthenticator, copyVault, createAuthenticator, emptyVault, mergeVaults, OtpAlgorithm, parseOtpUri, patchAuthenticator, utf8Bytes, validateAuthenticator, VaultData } from '../model/otp';
+import { promptAction } from '@kit.ArkUI';
+import { AuthenticatorCategory, AuthenticatorPatch, AuthenticatorRecord, AuthenticatorType, authenticatorUri, categoryIdForName, computeOtp, copyAuthenticator, copyVault, createAuthenticator, emptyVault, exportOtpUriList, mergeVaults, OtpAlgorithm, parseOtpUri, patchAuthenticator, utf8Bytes, validateAuthenticator, VaultData } from '../model/otp';
 import { parseGoogleMigrationUri } from '../model/migration';
 import { decryptAuthPro, decryptFunBackup, encryptFunBackup } from '../model/backup';
 import { AppPreferences, AuthenticatorSortMode, AuthenticatorViewMode, VaultStore } from '../model/store';
 import { IconPack, IconPackEntry, parseStratumIconPack } from '../model/iconpack';
 import { DEFAULT_ICON_KEYS } from '../model/iconcatalog';
 import { hasDarkIcon, iconKeyForIssuer, isDefaultIconKey } from '../model/iconresolver';
-import { convertExternalBackup, EXTERNAL_IMPORT_OPTIONS, ExternalImportFormat, ImportPasswordRequiredError, labelForFormat } from '../model/imports';
+import { convertExternalBackup, detectImportFormat, EXTERNAL_IMPORT_OPTIONS, ExternalImportFormat, ExternalImportOption, ImportPasswordRequiredError, labelForFormat } from '../model/imports';
+import { localizeErrorMessage } from '../model/messages';
 import { sha1 } from '@noble/hashes/legacy.js';
 import util from '@ohos.util';
 
@@ -19,6 +21,11 @@ const ALGORITHMS: Array<OtpAlgorithm> = ['SHA1', 'SHA256', 'SHA512'];
 interface SortOption {
   mode: AuthenticatorSortMode;
   label: string;
+}
+
+interface ErrorDetails {
+  code?: number;
+  message?: string;
 }
 
 @Entry
@@ -50,6 +57,7 @@ struct Index {
   @State private tapToCopy: boolean = true;
   @State private lockOrdering: boolean = false;
   @State private showEditor: boolean = false;
+  @State private showUriEditor: boolean = false;
   @State private showPasswordDialog: boolean = false;
   @State private showRestoreDialog: boolean = false;
   @State private showDeleteDialog: boolean = false;
@@ -57,6 +65,7 @@ struct Index {
   @State private showIconPicker: boolean = false;
   @State private showQrCodeDialog: boolean = false;
   @State private showQrCopyWarning: boolean = false;
+  @State private showUrlExportWarning: boolean = false;
   @State private showIconPackDeleteDialog: boolean = false;
   @State private isBackupBusy: boolean = false;
   @State private isIconPackBusy: boolean = false;
@@ -80,7 +89,6 @@ struct Index {
   @State private pendingExternalImportUri: string = '';
   @State private busyMessage: string = '';
   @State private qrUri: string = '';
-  @State private statusMessage: string = '';
   @State private digitsText: string = '6';
   @State private periodText: string = '30';
   @State private counterText: string = '0';
@@ -123,7 +131,7 @@ struct Index {
       this.lockOrdering = preferences.lockOrdering;
       this.iconPacks = await this.store.loadIconPacks();
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -144,7 +152,27 @@ struct Index {
   }
 
   private primaryColor(): string {
-    return this.darkMode ? '#7AB8FF' : '#0A59F7';
+    return this.darkMode ? '#7AB8FF' : '#0024D5';
+  }
+
+  private iconTealColor(): string {
+    return this.darkMode ? '#00B48F' : '#007A63';
+  }
+
+  private iconCyanColor(): string {
+    return this.darkMode ? '#00A9EB' : '#00759A';
+  }
+
+  private iconRoseColor(): string {
+    return this.darkMode ? '#F06473' : '#B33950';
+  }
+
+  private iconPurpleColor(): string {
+    return this.darkMode ? '#D69AB9' : '#954F72';
+  }
+
+  private iconGoldColor(): string {
+    return this.darkMode ? '#F5D34C' : '#806500';
   }
 
   private accentSoftColor(): string {
@@ -163,12 +191,17 @@ struct Index {
     this.iconSourceCache.clear();
   }
 
-  private showSuccessToast(message: string): void {
-    this.statusMessage = '';
+  private showToast(message: string): void {
     try {
-      this.getUIContext().getPromptAction().showToast({ message, duration: 2000 });
+      this.getUIContext().getPromptAction().showToast({
+        message, duration: 4000, showMode: promptAction.ToastShowMode.TOP_MOST
+      });
     } catch (error) {
-      this.statusMessage = `${message} (${this.errorMessage(error)})`;
+      console.error('Unable to show toast; displaying an alert instead.');
+      this.getUIContext().showAlertDialog({
+        message,
+        confirm: { value: '确定', action: () => {} }
+      });
     }
   }
 
@@ -262,7 +295,7 @@ struct Index {
       this.tapToCopy = tapToCopy;
       this.lockOrdering = lockOrdering;
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -287,12 +320,11 @@ struct Index {
     this.showAdvancedOptions = false;
     this.showTypeOptions = false;
     this.showEditor = true;
-    this.statusMessage = '';
   }
 
   private openUriEditor(): void {
-    this.openNewEditor();
-    this.showAdvancedOptions = true;
+    this.uriText = '';
+    this.showUriEditor = true;
   }
 
   private openGuide(): void {
@@ -310,7 +342,6 @@ struct Index {
     this.showAdvancedOptions = false;
     this.showTypeOptions = false;
     this.showEditor = true;
-    this.statusMessage = '';
   }
 
   private setEditor(patch: AuthenticatorPatch): void {
@@ -340,9 +371,9 @@ struct Index {
       }
       await this.saveVault(copyVault(this.vault, records));
       this.showEditor = false;
-      this.showSuccessToast(this.editingId.length === 0 ? '账号已添加。' : '账号已保存。');
+      this.showToast(this.editingId.length === 0 ? '账号已添加。' : '账号已保存。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -363,16 +394,16 @@ struct Index {
         updated.push(copy);
       }
       await this.saveVault(copyVault(this.vault, updated));
-      this.showSuccessToast('验证码已复制。');
+      this.showToast('验证码已复制。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
   private async moveAuthenticator(item: AuthenticatorRecord, direction: number): Promise<void> {
     if (this.lockOrdering) {
       this.accountMenuId = '';
-      this.statusMessage = '排序已锁定。';
+      this.showToast('排序已锁定。');
       return;
     }
     if (this.sortMode !== 'custom') {
@@ -399,14 +430,14 @@ struct Index {
     try {
       await this.saveVault(copyVault(this.vault, ranked));
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
   private async createCategory(): Promise<void> {
     const name = this.categoryName.trim();
     if (name.length === 0) {
-      this.statusMessage = '请输入分组名称。';
+      this.showToast('请输入分组名称。');
       return;
     }
     const category: AuthenticatorCategory = {
@@ -419,9 +450,9 @@ struct Index {
       categories.push(category);
       await this.saveVault(copyVault(this.vault, this.vault.authenticators, categories));
       this.categoryName = '';
-      this.showSuccessToast('分组已添加。');
+      this.showToast('分组已添加。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -440,9 +471,9 @@ struct Index {
       if (this.selectedCategoryId === categoryId) {
         this.selectedCategoryId = '';
       }
-      this.showSuccessToast('分组已删除，账号已移至未分组。');
+      this.showToast('分组已删除，账号已移至未分组。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -455,7 +486,7 @@ struct Index {
       await this.store.saveDarkMode(next);
       this.darkMode = next;
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -470,7 +501,7 @@ struct Index {
       });
       this.applyOtpUri(result.originalValue);
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -480,25 +511,30 @@ struct Index {
 
   private applyOtpUri(uri: string): void {
     try {
-      if (uri.toLowerCase().startsWith('otpauth-migration://')) {
-        this.pendingMigrationAccounts = parseGoogleMigrationUri(uri);
+      const trimmedUri = uri.trim();
+      if (trimmedUri.toLowerCase().startsWith('otpauth-migration://')) {
+        this.pendingMigrationAccounts = parseGoogleMigrationUri(trimmedUri);
+        this.showUriEditor = false;
+        this.uriText = '';
         this.showMigrationDialog = true;
-        this.statusMessage = '';
         return;
       }
-      const parsed = parseOtpUri(uri);
+      const parsed = parseOtpUri(trimmedUri);
       this.editor = parsed.authenticator;
       this.digitsText = String(parsed.authenticator.digits);
       this.periodText = String(parsed.authenticator.period);
       this.counterText = String(parsed.authenticator.counter);
       this.editingId = '';
       this.uriText = '';
+      this.showUriEditor = false;
+      this.showAdvancedOptions = false;
+      this.showTypeOptions = false;
       this.showEditor = true;
-      this.statusMessage = parsed.pinRequiredLength > 0
+      this.showToast(parsed.pinRequiredLength > 0
         ? `已识别账号，请补充 ${parsed.pinRequiredLength} 位 PIN。`
-        : '已识别账号，请检查信息后保存。';
+        : '已识别账号，请检查信息后保存。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -524,40 +560,8 @@ struct Index {
       this.backupAction = 'import';
       this.password = '';
       this.showPasswordDialog = true;
-      this.statusMessage = '';
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
-    } finally {
-      this.isBackupBusy = false;
-      this.busyMessage = '';
-    }
-  }
-
-  private async chooseStratumFile(): Promise<void> {
-    if (this.isBackupBusy || this.isIconPackBusy) {
-      return;
-    }
-    this.isBackupBusy = true;
-    this.busyMessage = '正在选择 Stratum 备份…';
-    try {
-      if (this.context === null) {
-        throw new Error('Unable to access the application context.');
-      }
-      const documentPicker = new picker.DocumentViewPicker(this.context);
-      const uris = await documentPicker.select({
-        fileSuffixFilters: ['stratum', 'json'],
-        maxSelectNumber: 1
-      });
-      if (uris.length === 0) {
-        return;
-      }
-      this.pendingBackupUri = uris[0];
-      this.backupAction = 'stratumImport';
-      this.password = '';
-      this.showPasswordDialog = true;
-      this.statusMessage = '';
-    } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       this.isBackupBusy = false;
       this.busyMessage = '';
@@ -584,22 +588,72 @@ struct Index {
       this.pendingExternalImportFormat = format;
       this.pendingExternalImportUri = uri;
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
       return;
     } finally {
       this.isBackupBusy = false;
       this.busyMessage = '';
     }
 
+    await this.startExternalImport(uri, format);
+  }
+
+  private async chooseOtherFile(): Promise<void> {
+    if (this.isBackupBusy || this.isIconPackBusy) {
+      return;
+    }
+    let uri = '';
+    let detectedFormat: ExternalImportFormat | null = null;
+    let bytes: Uint8Array | null = null;
+    this.isBackupBusy = true;
+    this.busyMessage = '正在识别导入文件…';
+    try {
+      if (this.context === null) {
+        throw new Error('Unable to access the application context.');
+      }
+      const documentPicker = new picker.DocumentViewPicker(this.context);
+      const uris = await documentPicker.select({ maxSelectNumber: 1 });
+      if (uris.length === 0) {
+        return;
+      }
+      uri = uris[0];
+      this.pendingExternalImportUri = uri;
+      bytes = this.readFile(uri, 32 * 1024 * 1024, '导入文件');
+      const format = detectImportFormat(bytes);
+      if (format === 'stratum') {
+        this.pendingBackupUri = uri;
+        this.backupAction = 'stratumImport';
+        this.password = '';
+        this.showPasswordDialog = true;
+      } else if (format === 'unknown') {
+        this.showImportMenu = true;
+      } else {
+        detectedFormat = format;
+      }
+    } catch (error) {
+      this.showToast(this.errorMessage(error));
+      uri = '';
+    } finally {
+      bytes?.fill(0);
+      this.isBackupBusy = false;
+      this.busyMessage = '';
+    }
+    if (detectedFormat !== null) {
+      await this.startExternalImport(uri, detectedFormat);
+    }
+  }
+
+  private async startExternalImport(uri: string, format: ExternalImportFormat): Promise<void> {
+    this.pendingExternalImportFormat = format;
+    this.pendingExternalImportUri = uri;
     const option = EXTERNAL_IMPORT_OPTIONS.find((item) => item.format === format);
     if (option === undefined) {
-      this.statusMessage = 'The selected import format is not supported.';
+      this.showToast('不支持所选的导入格式。');
       return;
     }
     if (option.passwordPolicy === 'always') {
       this.backupAction = 'externalImport';
       this.password = '';
-      this.statusMessage = '';
       this.showPasswordDialog = true;
       return;
     }
@@ -612,7 +666,7 @@ struct Index {
       return;
     }
     if (uri.length === 0) {
-      this.statusMessage = 'Choose an import file first.';
+      this.showToast('请先选择导入文件。');
       return;
     }
     this.isBackupBusy = true;
@@ -622,7 +676,7 @@ struct Index {
       if (this.store === null) {
         throw new Error('The local data store is not ready yet.');
       }
-      bytes = this.readFile(uri, 32 * 1024 * 1024, 'import file');
+      bytes = this.readFile(uri, 32 * 1024 * 1024, '导入文件');
       const converted = await convertExternalBackup(format, bytes, password, this.context ?? undefined);
       const currentSecrets = new Set<string>(this.vault.authenticators.map((item) => item.secret));
       let newAccounts = 0;
@@ -635,20 +689,23 @@ struct Index {
       await this.saveVault(mergeVaults(this.vault, converted.vault));
       this.selectedCategoryId = '';
       this.pendingExternalImportUri = '';
-      this.showSuccessToast(`已导入 ${newAccounts} 个新账号，合并 ${converted.vault.authenticators.length - newAccounts} 个重复账号。`);
-      if (converted.failures.length > 0) {
-        this.statusMessage = `有 ${converted.failures.length} 条记录未能导入：${converted.failures.slice(0, 3).join('；')}`;
-      }
+      const importedMessage =
+        `已导入 ${newAccounts} 个新账号，合并 ${converted.vault.authenticators.length - newAccounts} 个重复账号。`;
+      const failuresMessage = converted.failures.length > 0
+        ? `有 ${converted.failures.length} 条记录未能导入：${converted.failures.slice(0, 3).map((failure: string) => localizeErrorMessage(failure)).join('；')}` : '';
+      this.showToast(`${importedMessage}${failuresMessage}`);
     } catch (error) {
       if (promptOnMissingPassword && error instanceof ImportPasswordRequiredError) {
         this.backupAction = 'externalImport';
         this.pendingExternalImportFormat = format;
         this.pendingExternalImportUri = uri;
         this.password = '';
-        this.statusMessage = password.length > 0 ? this.errorMessage(error) : '';
         this.showPasswordDialog = true;
+        if (password.length > 0) {
+          this.showToast(this.errorMessage(error));
+        }
       } else {
-        this.statusMessage = this.errorMessage(error);
+        this.showToast(this.errorMessage(error));
       }
     } finally {
       bytes?.fill(0);
@@ -664,7 +721,6 @@ struct Index {
     this.backupAction = 'export';
     this.password = '';
     this.showPasswordDialog = true;
-    this.statusMessage = '';
   }
 
   private async confirmPassword(): Promise<void> {
@@ -673,8 +729,8 @@ struct Index {
     }
     if ((this.backupAction === 'export' || this.backupAction === 'externalImport') &&
       this.password.length === 0) {
-      this.statusMessage = this.backupAction === 'externalImport'
-        ? '请输入来源应用备份密码。' : '请输入备份密码。';
+      this.showToast(this.backupAction === 'externalImport'
+        ? '请输入来源应用备份密码。' : '请输入备份密码。');
       return;
     }
     const passwordValue = this.password;
@@ -706,9 +762,8 @@ struct Index {
       bytes = this.readFile(this.pendingBackupUri);
       this.pendingRestoreVault = await decryptFunBackup(bytes, passwordValue);
       this.showRestoreDialog = true;
-      this.statusMessage = '';
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       bytes?.fill(0);
       this.isBackupBusy = false;
@@ -727,12 +782,11 @@ struct Index {
       if (this.pendingBackupUri.length === 0) {
         throw new Error('Choose a Stratum backup file first.');
       }
-      bytes = this.readFile(this.pendingBackupUri, 16 * 1024 * 1024, 'Stratum backup');
+      bytes = this.readFile(this.pendingBackupUri, 16 * 1024 * 1024, 'Stratum 备份文件');
       this.pendingRestoreVault = await decryptAuthPro(bytes, passwordValue);
       this.showRestoreDialog = true;
-      this.statusMessage = '';
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       bytes?.fill(0);
       this.isBackupBusy = false;
@@ -752,9 +806,9 @@ struct Index {
       this.selectedCategoryId = '';
       this.showRestoreDialog = false;
       this.pendingRestoreVault = emptyVault();
-      this.showSuccessToast('备份已合并。');
+      this.showToast('备份已合并。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       this.isBackupBusy = false;
       this.busyMessage = '';
@@ -787,9 +841,44 @@ struct Index {
         return;
       }
       this.writeFile(uris[0], bytes);
-      this.showSuccessToast('FUN 加密备份已保存。');
+      this.showToast('FUN 加密备份已保存。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
+    } finally {
+      bytes?.fill(0);
+      this.isBackupBusy = false;
+      this.busyMessage = '';
+    }
+  }
+
+  private async exportUrlList(): Promise<void> {
+    if (this.isBackupBusy || this.isIconPackBusy) {
+      return;
+    }
+    this.showUrlExportWarning = false;
+    this.isBackupBusy = true;
+    this.busyMessage = '正在导出 URL 清单…';
+    let bytes: Uint8Array | null = null;
+    try {
+      if (this.context === null) {
+        throw new Error('Unable to access the application context.');
+      }
+      bytes = utf8Bytes(exportOtpUriList(this.vault.authenticators));
+      if (bytes.length > 32 * 1024 * 1024) {
+        throw new Error('URL 清单过大，无法导出。');
+      }
+      const documentPicker = new picker.DocumentViewPicker(this.context);
+      const uris = await documentPicker.save({
+        newFileNames: ['authenticator-urls.txt'],
+        fileSuffixChoices: ['URL 清单|.txt']
+      });
+      if (uris.length === 0) {
+        return;
+      }
+      this.writeFile(uris[0], bytes);
+      this.showToast('URL 清单已保存，请妥善保管。');
+    } catch (error) {
+      this.showToast(this.errorMessage(error));
     } finally {
       bytes?.fill(0);
       this.isBackupBusy = false;
@@ -798,25 +887,25 @@ struct Index {
   }
 
   private readFile(uri: string, maximumSize: number = 16 * 1024 * 1024,
-    fileType: string = 'backup'): Uint8Array {
+    fileType: string = '备份文件'): Uint8Array {
     try {
       const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
       try {
         const stat = fileIo.statSync(file.fd);
         if (stat.size <= 0 || stat.size > maximumSize) {
-          throw new Error(`The selected ${fileType} is empty or too large.`);
+          throw new Error(`所选${fileType}为空或过大。`);
         }
         const buffer = new ArrayBuffer(stat.size);
         const bytesRead = fileIo.readSync(file.fd, buffer);
         if (bytesRead !== stat.size) {
-          throw new Error(`The selected ${fileType} could not be read completely.`);
+          throw new Error(`所选${fileType}未能完整读取。`);
         }
         return new Uint8Array(buffer);
       } finally {
         fileIo.closeSync(file);
       }
     } catch (error) {
-      throw new Error(`Unable to read the selected ${fileType}: ${this.errorMessage(error)}`);
+      throw new Error(`无法读取所选${fileType}：${this.errorMessage(error)}`);
     }
   }
 
@@ -826,13 +915,13 @@ struct Index {
       try {
         const bytesWritten = fileIo.writeSync(file.fd, bytes.buffer);
         if (bytesWritten !== bytes.length) {
-          throw new Error('The backup file could not be written completely.');
+          throw new Error('文件未能完整写入。');
         }
       } finally {
         fileIo.closeSync(file);
       }
     } catch (error) {
-      throw new Error(`Unable to write the backup file: ${this.errorMessage(error)}`);
+      throw new Error(`无法写入文件：${this.errorMessage(error)}`);
     }
   }
 
@@ -852,7 +941,7 @@ struct Index {
         return;
       }
       this.busyMessage = '正在导入图标包…';
-      const bytes = this.readFile(uris[0], 32 * 1024 * 1024, 'icon pack');
+      const bytes = this.readFile(uris[0], 32 * 1024 * 1024, '图标包');
       let pack: IconPack;
       try {
         pack = parseStratumIconPack(bytes);
@@ -864,9 +953,9 @@ struct Index {
       updated.push(pack);
       await this.store.saveIconPacks(updated);
       this.iconPacks = updated;
-      this.showSuccessToast(`已导入 ${pack.icons.length} 个图标。`);
+      this.showToast(`已导入 ${pack.icons.length} 个图标。`);
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       this.isIconPackBusy = false;
       this.busyMessage = '';
@@ -883,7 +972,7 @@ struct Index {
       return;
     }
     if (this.store === null) {
-      this.statusMessage = 'The local data store is not ready yet.';
+      this.showToast('本地数据尚未准备好，请稍后重试。');
       return;
     }
     this.isIconPackBusy = true;
@@ -894,9 +983,9 @@ struct Index {
       this.iconPacks = updated;
       this.showIconPackDeleteDialog = false;
       this.pendingIconPackDeleteName = '';
-      this.showSuccessToast('图标包已删除，已使用的图标会保留。');
+      this.showToast('图标包已删除，已使用的图标会保留。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       this.isIconPackBusy = false;
       this.busyMessage = '';
@@ -913,7 +1002,7 @@ struct Index {
       }
       await this.context.startAbility({ action: 'ohos.want.action.viewData', uri: url });
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -927,7 +1016,7 @@ struct Index {
         uri: 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2092872494661817600'
       });
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -935,7 +1024,6 @@ struct Index {
     this.iconPickerAuthenticatorId = item.id;
     this.selectedIconPackName = '';
     this.iconSearchText = '';
-    this.statusMessage = '';
     this.showIconPicker = true;
   }
 
@@ -943,11 +1031,10 @@ struct Index {
     try {
       this.qrUri = authenticatorUri(item);
       this.accountMenuId = '';
-      this.statusMessage = '';
       this.showQrCodeDialog = true;
     } catch (error) {
       this.accountMenuId = '';
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -962,9 +1049,9 @@ struct Index {
       const data = pasteboard.createData('text/plain', this.qrUri);
       await pasteboard.getSystemPasteboard().setData(data);
       this.showQrCopyWarning = false;
-      this.showSuccessToast('URI 已复制，请妥善保管。');
+      this.showToast('URI 已复制，请妥善保管。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -989,7 +1076,7 @@ struct Index {
 
   private async assignDefaultIcon(iconKey: string): Promise<void> {
     if (!isDefaultIconKey(iconKey)) {
-      this.statusMessage = 'The selected default icon is not available.';
+      this.showToast('所选默认图标不可用。');
       return;
     }
     await this.saveAccountIcon(iconKey);
@@ -1024,9 +1111,9 @@ struct Index {
       await this.saveVault(updated);
       this.showIconPicker = false;
       this.iconPickerAuthenticatorId = '';
-      this.showSuccessToast(successMessage);
+      this.showToast(successMessage);
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -1053,7 +1140,7 @@ struct Index {
         return;
       }
       this.busyMessage = '正在读取图片…';
-      const bytes = this.readFile(uris[0], 10 * 1024 * 1024, 'image');
+      const bytes = this.readFile(uris[0], 10 * 1024 * 1024, '图片');
       try {
         const data = this.base64Helper.encodeToStringSync(bytes);
         this.iconImageSource(data);
@@ -1062,7 +1149,7 @@ struct Index {
         bytes.fill(0);
       }
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     } finally {
       this.isIconPackBusy = false;
       this.busyMessage = '';
@@ -1087,9 +1174,9 @@ struct Index {
       }
       await this.saveVault(copyVault(this.vault, authenticators));
       this.showDeleteDialog = false;
-      this.showSuccessToast('账号已删除。');
+      this.showToast('账号已删除。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -1123,16 +1210,16 @@ struct Index {
         }
       }
       if (added === 0) {
-        this.showSuccessToast('二维码中的账号已全部存在。');
+        this.showToast('二维码中的账号已全部存在。');
       } else {
         await this.saveVault(copyVault(this.vault, records));
-        this.showSuccessToast(`已导入 ${added} 个账号，重复密钥已跳过。`);
+        this.showToast(`已导入 ${added} 个账号，重复密钥已跳过。`);
       }
       this.showMigrationDialog = false;
       this.showEditor = false;
       this.pendingMigrationAccounts = [];
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -1142,10 +1229,17 @@ struct Index {
   }
 
   private errorMessage(error: Object): string {
-    if (error instanceof Error && error.message.length > 0) {
-      return error.message;
+    if (error instanceof SyntaxError) {
+      return '文件或数据格式无效。';
     }
-    return '操作失败，请检查输入或设备权限后重试。';
+    const details = error as ErrorDetails;
+    const message = details?.message;
+    const localized = typeof message === 'string' && message.length > 0
+      ? localizeErrorMessage(message) : '操作失败，请检查输入或设备权限后重试。';
+    if (typeof details?.code === 'number' && Number.isFinite(details.code)) {
+      return `${localized}（错误代码：${details.code}）`;
+    }
+    return localized;
   }
 
   private countdownPeriod(item: AuthenticatorRecord): number {
@@ -1196,20 +1290,20 @@ struct Index {
       await this.saveVault(copyVault(this.vault, authenticators));
       this.categoryAssignmentId = '';
       this.accountMenuId = '';
-      this.showSuccessToast('分组已更新。');
+      this.showToast('分组已更新。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
   private async createCategoryForAssignment(item: AuthenticatorRecord): Promise<void> {
     const name = this.assignmentCategoryName.trim();
     if (name.length === 0) {
-      this.statusMessage = '请输入分组名称。';
+      this.showToast('请输入分组名称。');
       return;
     }
     if (this.vault.categories.some((category) => category.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      this.statusMessage = '该分组已存在。';
+      this.showToast('该分组已存在。');
       return;
     }
     const category: AuthenticatorCategory = {
@@ -1229,9 +1323,9 @@ struct Index {
       await this.saveVault(copyVault(this.vault, authenticators, categories));
       this.assignmentCategoryName = '';
       this.categoryAssignmentId = '';
-      this.showSuccessToast('分组已添加并指定。');
+      this.showToast('分组已添加并指定。');
     } catch (error) {
-      this.statusMessage = this.errorMessage(error);
+      this.showToast(this.errorMessage(error));
     }
   }
 
@@ -1295,6 +1389,15 @@ struct Index {
   }
 
   @Builder
+  private uiIcon(name: string, size: number, color: () => string) {
+    Image($rawfile(name))
+      .width(size)
+      .height(size)
+      .fillColor(color())
+      .supportSvg2(true);
+  }
+
+  @Builder
   private header() {
     Row({ space: 12 }) {
       if (this.searchVisible) {
@@ -1304,13 +1407,14 @@ struct Index {
           .backgroundColor('transparent')
           .fontColor(this.primaryTextColor())
           .onChange((value: string) => this.searchText = value);
-        Button('×')
+        Button() {
+          this.uiIcon('mdi-close.svg', 24, () => this.primaryTextColor());
+        }
           .width(40)
           .height(40)
           .padding(0)
-          .fontSize(24)
           .backgroundColor('transparent')
-          .fontColor(this.primaryTextColor())
+          .accessibilityText('关闭搜索')
           .onClick(() => this.closeSearch());
       } else {
         Text(this.titleForCategory())
@@ -1324,7 +1428,7 @@ struct Index {
           Image($rawfile('search.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.primaryColor())
             .supportSvg2(true);
         }
           .width(40)
@@ -1338,7 +1442,7 @@ struct Index {
           Image($rawfile('filter.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.iconTealColor())
             .supportSvg2(true);
         }
           .width(40)
@@ -1559,12 +1663,14 @@ struct Index {
           .letterSpacing(1);
         Blank();
         if (item.type === 'HOTP') {
-          Button('↻')
+          Button() {
+            this.uiIcon('mdi-refresh.svg', 24, () => this.iconTealColor());
+          }
             .width(36)
             .height(36)
-            .fontSize(22)
+            .padding(0)
             .backgroundColor('transparent')
-            .fontColor(this.primaryTextColor())
+            .accessibilityText('生成并复制验证码')
             .onClick(() => this.copyCode(item));
         }
       }
@@ -1615,18 +1721,9 @@ struct Index {
   @Builder
   private homeContent() {
     Column() {
-      if (this.statusMessage.length > 0) {
-        Text(this.statusMessage)
-          .fontSize(13)
-          .fontColor(this.statusMessage.includes('失败') || this.statusMessage.includes('错误')
-            ? (this.darkMode ? '#FFB4AB' : '#BA1A1A') : this.secondaryTextColor())
-          .padding({ left: 16, right: 16, bottom: 6 });
-      }
       if (this.visibleAuthenticators().length === 0) {
         Column({ space: 12 }) {
-          Text('◉')
-            .fontSize(48)
-            .fontColor(this.secondaryTextColor());
+          this.uiIcon('mdi-shield-account-outline.svg', 48, () => this.primaryColor());
           Text(this.vault.authenticators.length === 0 ? '还没有账号' : '没有找到匹配账号')
             .fontSize(24)
             .fontWeight(FontWeight.Regular)
@@ -1643,13 +1740,13 @@ struct Index {
               .fontColor(this.primaryColor())
               .backgroundColor('transparent')
                 .onClick(() => this.openGuide());
-            Button('从其他应用导入')
+            Button('导入 URL 清单')
               .height(44)
               .fontSize(14)
               .fontColor(this.primaryColor())
               .backgroundColor('transparent')
               .border({ width: 1, color: this.primaryColor(), radius: 8 })
-              .onClick(() => this.showImportMenu = true);
+              .onClick(() => this.chooseExternalImport('uri-list'));
             Button('从备份中恢复')
               .height(44)
               .fontSize(14)
@@ -1722,13 +1819,15 @@ struct Index {
         .padding(0)
         .backgroundColor('transparent')
         .onClick(() => this.showCategoryMenu = true);
-      Button('+')
+      Button() {
+        this.uiIcon('mdi-plus.svg', 32, () => this.darkMode ? '#111418' : '#FFFFFF');
+      }
         .width(56)
         .height(56)
-        .fontSize(36)
+        .padding(0)
         .backgroundColor(this.primaryColor())
-        .fontColor('#FFFFFF')
         .borderRadius(16)
+        .accessibilityText('添加账号')
         .onClick(() => this.showAddMenu = true)
         .layoutWeight(1);
       Button() {
@@ -1736,7 +1835,7 @@ struct Index {
           Image($rawfile('menu.svg'))
             .width(26)
             .height(26)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.iconPurpleColor())
             .supportSvg2(true);
         }
         .justifyContent(FlexAlign.Center)
@@ -1778,7 +1877,7 @@ struct Index {
           .textAlign(TextAlign.Center)
           .margin({ bottom: 8 });
         Row({ space: 20 }) {
-          Text('▣').fontSize(24).fontColor(this.primaryTextColor());
+          this.uiIcon('mdi-backup-restore.svg', 24, () => this.iconTealColor());
           Text('备份').fontSize(18).fontColor(this.primaryTextColor());
         }
         .width('100%')
@@ -1789,7 +1888,7 @@ struct Index {
           this.settingsPage = 'backup';
         });
         Row({ space: 20 }) {
-          Text('◈').fontSize(24).fontColor(this.primaryTextColor());
+          this.uiIcon('mdi-folder-outline.svg', 24, () => this.iconGoldColor());
           Text('分组').fontSize(18).fontColor(this.primaryTextColor());
         }
         .width('100%')
@@ -1800,18 +1899,7 @@ struct Index {
           this.settingsPage = 'categories';
         });
         Row({ space: 20 }) {
-          Text('▦').fontSize(24).fontColor(this.primaryTextColor());
-          Text('图标包').fontSize(18).fontColor(this.primaryTextColor());
-        }
-        .width('100%')
-        .height(52)
-        .onClick(() => {
-          this.showMainMenu = false;
-          this.showSettings = true;
-          this.settingsPage = 'icons';
-        });
-        Row({ space: 20 }) {
-          Text('⚙').fontSize(24).fontColor(this.primaryTextColor());
+          this.uiIcon('mdi-cog-outline.svg', 24, () => this.iconCyanColor());
           Text('设置').fontSize(18).fontColor(this.primaryTextColor());
         }
         .width('100%')
@@ -1825,7 +1913,7 @@ struct Index {
           Image($rawfile('guide.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.primaryColor())
             .supportSvg2(true);
           Text('入门指南').fontSize(18).fontColor(this.primaryTextColor());
         }
@@ -1868,7 +1956,7 @@ struct Index {
                 .fontColor(this.selectedCategoryId.length === 0 ? this.primaryColor() : this.primaryTextColor())
                 .layoutWeight(1);
               if (this.selectedCategoryId.length === 0) {
-                Text('✓').fontSize(18).fontColor(this.primaryColor());
+                this.uiIcon('check.svg', 18, () => this.primaryColor());
               }
             }
             .width('100%')
@@ -1887,7 +1975,7 @@ struct Index {
                   .fontColor(this.selectedCategoryId === category.id ? this.primaryColor() : this.primaryTextColor())
                   .layoutWeight(1);
                 if (this.selectedCategoryId === category.id) {
-                  Text('✓').fontSize(18).fontColor(this.primaryColor());
+                  this.uiIcon('check.svg', 18, () => this.primaryColor());
                 }
               }
               .width('100%')
@@ -1942,7 +2030,7 @@ struct Index {
           Image($rawfile('qr-code.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.primaryColor())
             .supportSvg2(true);
           Text('扫描二维码').fontSize(18).fontColor(this.primaryTextColor());
         }
@@ -1956,7 +2044,7 @@ struct Index {
           Image($rawfile('key.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.iconGoldColor())
             .supportSvg2(true);
           Text('输入密钥').fontSize(18).fontColor(this.primaryTextColor());
         }
@@ -1970,9 +2058,9 @@ struct Index {
           Image($rawfile('uri.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.iconCyanColor())
             .supportSvg2(true);
-          Text('输入 URI').fontSize(18).fontColor(this.primaryTextColor());
+          Text('输入 URL').fontSize(18).fontColor(this.primaryTextColor());
         }
         .width('100%')
         .height(56)
@@ -1981,10 +2069,38 @@ struct Index {
           this.openUriEditor();
         });
         Row({ space: 20 }) {
+          Image($rawfile('uri-list.svg'))
+            .width(24)
+            .height(24)
+            .fillColor(this.iconCyanColor())
+            .supportSvg2(true);
+          Text('导入 URL 清单').fontSize(18).fontColor(this.primaryTextColor());
+        }
+        .width('100%')
+        .height(56)
+        .onClick(() => {
+          this.showAddMenu = false;
+          this.chooseExternalImport('uri-list');
+        });
+        Row({ space: 20 }) {
+          Image($rawfile('apps.svg'))
+            .width(24)
+            .height(24)
+            .fillColor(this.iconPurpleColor())
+            .supportSvg2(true);
+          Text('导入其他文件').fontSize(18).fontColor(this.primaryTextColor());
+        }
+        .width('100%')
+        .height(56)
+        .onClick(() => {
+          this.showAddMenu = false;
+          this.chooseOtherFile();
+        });
+        Row({ space: 20 }) {
           Image($rawfile('restore.svg'))
             .width(24)
             .height(24)
-            .fillColor(this.primaryTextColor())
+            .fillColor(this.iconTealColor())
             .supportSvg2(true);
           Text('恢复备份').fontSize(18).fontColor(this.primaryTextColor());
         }
@@ -1993,20 +2109,6 @@ struct Index {
         .onClick(() => {
           this.showAddMenu = false;
           this.chooseBackupFile();
-        });
-        Row({ space: 20 }) {
-          Image($rawfile('apps.svg'))
-            .width(24)
-            .height(24)
-            .fillColor(this.primaryTextColor())
-            .supportSvg2(true);
-          Text('从其他应用导入').fontSize(18).fontColor(this.primaryTextColor());
-        }
-        .width('100%')
-        .height(56)
-        .onClick(() => {
-          this.showAddMenu = false;
-          this.showImportMenu = true;
         });
       }
       .width('100%')
@@ -2025,42 +2127,47 @@ struct Index {
       Blank().layoutWeight(1).onClick(() => this.showImportMenu = false);
       Column() {
         this.sheetHandle();
-        Text('从其他应用导入')
+        Text('无法识别文件，请选择格式')
           .width('100%')
           .fontSize(22)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.primaryTextColor())
           .textAlign(TextAlign.Center)
           .margin({ bottom: 12 });
-        Row({ space: 16 }) {
-          Image($rawfile('stratum-logo.png')).width(32).height(32);
-          Text('导入 Stratum 文件').fontSize(16).fontColor(this.primaryTextColor());
+        Scroll() {
+          Column() {
+            Text('Stratum')
+              .width('100%')
+              .height(48)
+              .fontSize(16)
+              .fontColor(this.primaryTextColor())
+              .onClick(() => {
+                this.showImportMenu = false;
+                this.pendingBackupUri = this.pendingExternalImportUri;
+                this.backupAction = 'stratumImport';
+                this.password = '';
+                this.showPasswordDialog = true;
+              });
+            ForEach(EXTERNAL_IMPORT_OPTIONS, (option: ExternalImportOption) => {
+              Text(option.label)
+                .width('100%')
+                .height(48)
+                .fontSize(16)
+                .fontColor(this.primaryTextColor())
+                .onClick(() => {
+                  this.showImportMenu = false;
+                  this.startExternalImport(this.pendingExternalImportUri, option.format);
+                });
+            }, (option: ExternalImportOption) => option.format);
+          }
+          .width('100%');
         }
         .width('100%')
-        .height(56)
-        .padding({ left: 4, right: 4 })
-        .onClick(() => {
-          this.showImportMenu = false;
-          this.chooseStratumFile();
-        });
-        Row({ space: 16 }) {
-          Image($rawfile('uri-list.svg'))
-            .width(28)
-            .height(28)
-            .fillColor(this.primaryTextColor())
-            .supportSvg2(true);
-          Text('导入 URI list 文本').fontSize(16).fontColor(this.primaryTextColor());
-        }
-        .width('100%')
-        .height(56)
-        .padding({ left: 4, right: 4 })
-        .onClick(() => {
-          this.showImportMenu = false;
-          this.chooseExternalImport('uri-list');
-        });
+        .layoutWeight(1)
+        .scrollBar(BarState.Auto);
       }
       .width('100%')
-      .height('40%')
+      .height('65%')
       .padding({ left: 20, right: 20, bottom: 16 })
       .backgroundColor(this.pageColor())
       .borderRadius({ topLeft: 16, topRight: 16 });
@@ -2100,9 +2207,9 @@ struct Index {
               .fontSize(16)
               .fontColor(this.primaryTextColor())
               .layoutWeight(1);
-            Text(this.lockOrdering ? '✓' : '')
-              .fontSize(20)
-              .fontColor(this.primaryColor());
+            if (this.lockOrdering) {
+              this.uiIcon('check.svg', 20, () => this.primaryColor());
+            }
           }
           .width('100%')
           .height(48)
@@ -2143,7 +2250,7 @@ struct Index {
         ForEach(this.vault.authenticators.filter((item: AuthenticatorRecord) => item.id === this.accountMenuId),
           (item: AuthenticatorRecord) => {
             Row({ space: 20 }) {
-              Text('✎').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('mdi-pencil-outline.svg', 24, () => this.primaryColor());
               Text('编辑详情').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2153,7 +2260,7 @@ struct Index {
               this.openEditEditor(item);
             });
             Row({ space: 20 }) {
-              Text('▧').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('mdi-image-outline.svg', 24, () => this.iconPurpleColor());
               Text('更改图标').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2163,7 +2270,7 @@ struct Index {
               this.openIconPicker(item);
             });
             Row({ space: 20 }) {
-              Text('◈').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('mdi-folder-outline.svg', 24, () => this.iconGoldColor());
               Text('指定分组').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2174,7 +2281,7 @@ struct Index {
               this.accountMenuId = '';
             });
             Row({ space: 20 }) {
-              Text('▦').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('qr-code.svg', 24, () => this.iconCyanColor());
               Text('显示二维码').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2185,7 +2292,7 @@ struct Index {
             });
             if (this.sortMode === 'custom') {
               Row({ space: 20 }) {
-                Text('↕').fontSize(24).fontColor(this.primaryTextColor());
+                this.uiIcon('mdi-swap-vertical.svg', 24, () => this.iconTealColor());
                 Text('调整顺序').fontSize(18).fontColor(this.primaryTextColor());
               }
               .width('100%')
@@ -2193,14 +2300,14 @@ struct Index {
               .onClick(() => {
                 this.accountMenuId = '';
                 if (this.lockOrdering) {
-                  this.statusMessage = '排序已锁定。';
+                  this.showToast('排序已锁定。');
                 } else {
                   this.reorderId = item.id;
                 }
               });
             }
             Row({ space: 20 }) {
-              Text('▤').fontSize(24).fontColor('#BA1A1A');
+              this.uiIcon('mdi-delete-outline.svg', 24, () => this.iconRoseColor());
               Text('删除').fontSize(18).fontColor('#BA1A1A');
             }
             .width('100%')
@@ -2234,7 +2341,7 @@ struct Index {
         ForEach(this.vault.authenticators.filter((item: AuthenticatorRecord) => item.id === this.reorderId),
           (item: AuthenticatorRecord) => {
             Row({ space: 20 }) {
-              Text('↑').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('mdi-arrow-up.svg', 24, () => this.iconTealColor());
               Text('上移').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2244,7 +2351,7 @@ struct Index {
               this.moveAuthenticator(item, -1);
             });
             Row({ space: 20 }) {
-              Text('↓').fontSize(24).fontColor(this.primaryTextColor());
+              this.uiIcon('mdi-arrow-down.svg', 24, () => this.iconTealColor());
               Text('下移').fontSize(18).fontColor(this.primaryTextColor());
             }
             .width('100%')
@@ -2307,7 +2414,7 @@ struct Index {
                     .fontColor(this.primaryTextColor())
                     .layoutWeight(1);
                   if (item.categoryId.length === 0) {
-                    Text('✓').fontSize(20).fontColor(this.primaryColor());
+                    this.uiIcon('check.svg', 20, () => this.primaryColor());
                   }
                 }
                 .width('100%')
@@ -2320,7 +2427,7 @@ struct Index {
                       .fontColor(this.primaryTextColor())
                       .layoutWeight(1);
                     if (item.categoryId === category.id) {
-                      Text('✓').fontSize(20).fontColor(this.primaryColor());
+                      this.uiIcon('check.svg', 20, () => this.primaryColor());
                     }
                   }
                   .width('100%')
@@ -2355,17 +2462,17 @@ struct Index {
   private settingsContent() {
     Column() {
       Row({ space: 16 }) {
-        Button('<')
+        Button() {
+          this.uiIcon('mdi-arrow-left.svg', 24, () => this.primaryTextColor());
+        }
           .width(48)
           .height(48)
-          .fontSize(28)
           .padding(0)
           .backgroundColor('transparent')
-          .fontColor(this.primaryTextColor())
+          .accessibilityText('返回')
           .onClick(() => {
             if (this.settingsPage === 'main') {
               this.showSettings = false;
-              this.statusMessage = '';
             } else {
               this.settingsPage = 'main';
             }
@@ -2513,16 +2620,20 @@ struct Index {
             Text('备份与恢复')
               .fontSize(16)
               .fontColor(this.primaryTextColor());
-            Text('导入或导出 FUN 加密备份')
+            Text('导出 FUN 加密备份或 URL 清单')
               .fontSize(14)
               .fontColor(this.secondaryTextColor());
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1);
-          Button('›')
-            .fontSize(24)
+          Button() {
+            this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
+          }
+            .width(48)
+            .height(48)
+            .padding(0)
             .backgroundColor('transparent')
-            .fontColor(this.secondaryTextColor())
+            .accessibilityText('备份与恢复')
             .onClick(() => this.settingsPage = 'backup');
         }
         .width('100%')
@@ -2538,10 +2649,14 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1);
-          Button('›')
-            .fontSize(24)
+          Button() {
+            this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
+          }
+            .width(48)
+            .height(48)
+            .padding(0)
             .backgroundColor('transparent')
-            .fontColor(this.secondaryTextColor())
+            .accessibilityText('管理分组')
             .onClick(() => this.settingsPage = 'categories');
         }
         .width('100%')
@@ -2562,9 +2677,7 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1);
-          Text('›')
-            .fontSize(24)
-            .fontColor(this.secondaryTextColor());
+          this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
         }
         .width('100%')
         .padding({ left: 20, right: 20, top: 16, bottom: 16 })
@@ -2573,12 +2686,6 @@ struct Index {
           .fontSize(12)
           .fontColor(this.secondaryTextColor())
           .padding({ left: 20, right: 20, top: 12, bottom: 20 });
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A')
-            .padding({ left: 20, right: 20, bottom: 16 });
-        }
       }
     }
     .layoutWeight(1)
@@ -2600,13 +2707,15 @@ struct Index {
             .border({ width: 1, color: this.darkMode ? '#737A82' : '#71787E', radius: 4 })
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .onChange((value: string) => this.categoryName = value);
-          Button('+')
+          Button() {
+            this.uiIcon('mdi-plus.svg', 24, () => this.onAccentSoftColor());
+          }
             .width(48)
             .height(48)
-            .fontSize(24)
+            .padding(0)
             .backgroundColor(this.accentSoftColor())
-            .fontColor(this.onAccentSoftColor())
             .borderRadius(8)
+            .accessibilityText('添加分组')
             .onClick(() => this.createCategory());
         }
         ForEach(this.vault.categories, (category: AuthenticatorCategory) => {
@@ -2616,14 +2725,13 @@ struct Index {
               .fontColor(this.primaryTextColor())
               .layoutWeight(1);
             Button() {
-              Text('×')
-                .fontSize(24)
-                .fontColor(this.secondaryTextColor());
+              this.uiIcon('mdi-close.svg', 24, () => this.secondaryTextColor());
             }
               .width(48)
               .height(48)
               .padding(0)
               .backgroundColor('transparent')
+              .accessibilityText(`删除分组 ${category.name}`)
               .onClick(() => this.removeCategory(category.id));
           }
           .width('100%')
@@ -2635,11 +2743,6 @@ struct Index {
           Text('尚未创建分组。')
             .fontSize(14)
             .fontColor(this.secondaryTextColor());
-        }
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A');
         }
       }
       .width('100%')
@@ -2658,23 +2761,9 @@ struct Index {
   private backupSettingsContent() {
     Scroll() {
       Column({ space: 14 }) {
-        Text('FUN 备份采用 Argon2id 与 AES-GCM 加密；恢复时合并账号，不会覆盖其他记录。')
+        Text('FUN 备份采用 Argon2id 与 AES-GCM 加密。URL 清单不加密，包含账号密钥，请妥善保管。')
           .fontSize(14)
           .fontColor(this.secondaryTextColor());
-        Button('恢复 FUN 备份')
-          .width('100%')
-          .height(48)
-          .backgroundColor('transparent')
-          .fontColor(this.primaryColor())
-          .border({ width: 1, color: this.primaryColor(), radius: 8 })
-          .onClick(() => this.chooseBackupFile());
-        Button('导入 Stratum 文件')
-          .width('100%')
-          .height(48)
-          .backgroundColor('transparent')
-          .fontColor(this.primaryColor())
-          .border({ width: 1, color: this.primaryColor(), radius: 8 })
-          .onClick(() => this.chooseStratumFile());
         Button('导出 FUN 加密备份')
           .width('100%')
           .height(48)
@@ -2682,12 +2771,13 @@ struct Index {
           .fontColor('#FFFFFF')
           .borderRadius(8)
           .onClick(() => this.openExportPasswordDialog());
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.statusMessage.includes('失败') || this.statusMessage.includes('错误')
-              ? (this.darkMode ? '#FFB4AB' : '#BA1A1A') : this.primaryTextColor());
-        }
+        Button('导出 URL 清单')
+          .width('100%')
+          .height(48)
+          .backgroundColor('transparent')
+          .fontColor(this.primaryColor())
+          .border({ width: 1, color: this.primaryColor(), radius: 8 })
+          .onClick(() => this.showUrlExportWarning = true);
       }
       .padding({ left: 20, right: 20, top: 16, bottom: 20 });
     }
@@ -2762,11 +2852,6 @@ struct Index {
           .backgroundColor(this.surfaceColor())
           .borderRadius(8);
         }, (pack: IconPack) => pack.name);
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A');
-        }
       }
       .padding({ left: 20, right: 20, top: 16, bottom: 20 });
     }
@@ -2795,11 +2880,6 @@ struct Index {
           .fontSize(13)
           .fontColor(this.secondaryTextColor())
           .textAlign(TextAlign.Center);
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A');
-        }
         Row({ space: 8 }) {
           Button('关闭')
             .layoutWeight(1)
@@ -2821,6 +2901,41 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor('#66000000');
+  }
+
+  @Builder
+  private urlExportWarningDialog() {
+    Column() {
+      Blank().layoutWeight(1).onClick(() => this.showUrlExportWarning = false);
+      Column({ space: 12 }) {
+        Text('导出 URL 清单？')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.primaryTextColor());
+        Text('清单未加密，包含账号密钥，请仅保存到可信位置。清单不包含 PIN、分组和图标；需要 PIN 的账号须通过单条 URL 导入并补充 PIN。要完整恢复所有数据，请使用 FUN 加密备份。')
+          .fontSize(14)
+          .fontColor(this.secondaryTextColor());
+        Row({ space: 8 }) {
+          Button('取消')
+            .layoutWeight(1)
+            .backgroundColor(this.surfaceColor())
+            .fontColor(this.primaryTextColor())
+            .onClick(() => this.showUrlExportWarning = false);
+          Button('继续导出')
+            .layoutWeight(1)
+            .backgroundColor(this.primaryColor())
+            .fontColor('#FFFFFF')
+            .onClick(() => this.exportUrlList());
+        }
+      }
+      .width('100%')
+      .padding(22)
+      .backgroundColor(this.pageColor())
+      .borderRadius({ topLeft: 12, topRight: 12 });
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#99000000');
   }
 
   @Builder
@@ -2872,12 +2987,14 @@ struct Index {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.primaryTextColor())
             .layoutWeight(1);
-          Button('×')
+          Button() {
+            this.uiIcon('mdi-close.svg', 24, () => this.secondaryTextColor());
+          }
             .width(40)
             .height(40)
             .padding(0)
             .backgroundColor('transparent')
-            .fontColor(this.secondaryTextColor())
+            .accessibilityText('关闭图标选择')
             .onClick(() => {
               this.showIconPicker = false;
               this.iconPickerAuthenticatorId = '';
@@ -2931,11 +3048,6 @@ struct Index {
           Text('没有匹配的图标。')
             .fontSize(14)
             .fontColor(this.secondaryTextColor());
-        }
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A');
         }
         Scroll() {
           Grid() {
@@ -3038,84 +3150,68 @@ struct Index {
   }
 
   @Builder
+  private guideSection(title: string, content: string) {
+    Column({ space: 6 }) {
+      Text(title)
+        .width('100%')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.primaryTextColor());
+      Text(content)
+        .width('100%')
+        .fontSize(14)
+        .lineHeight(22)
+        .fontColor(this.secondaryTextColor());
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start);
+  }
+
+  @Builder
   private guideSheet() {
     Column() {
       Blank().layoutWeight(1).onClick(() => this.showGuide = false);
       Column() {
         this.sheetHandle();
-        Text('入门指南')
-          .width('100%')
-          .fontSize(22)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.primaryTextColor())
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 12 });
+        Row() {
+          Blank().width(40);
+          Text('入门指南')
+            .layoutWeight(1)
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.primaryTextColor())
+            .textAlign(TextAlign.Center);
+          Button() {
+            this.uiIcon('mdi-close.svg', 24, () => this.primaryTextColor());
+          }
+          .width(40)
+          .height(40)
+          .padding(0)
+          .backgroundColor('transparent')
+          .accessibilityText('关闭入门指南')
+          .onClick(() => this.showGuide = false);
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16 })
+        .margin({ bottom: 12 });
         Scroll() {
-          Column({ space: 16 }) {
-            Row({ space: 12 }) {
-              Image($rawfile('add-account.svg'))
-                .width(28)
-                .height(28)
-                .fillColor(this.primaryTextColor())
-                .supportSvg2(true);
-              Column({ space: 4 }) {
-                Text('1. 选择添加方式')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.primaryTextColor());
-                Text('点击底部“+”，可扫描二维码、手动输入密钥或粘贴 otpauth:// URI。')
-                  .fontSize(14)
-                  .fontColor(this.secondaryTextColor());
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1);
-            }
-            .width('100%')
-            .alignItems(VerticalAlign.Top);
-            Row({ space: 12 }) {
-              Image($rawfile('apps.svg'))
-                .width(28)
-                .height(28)
-                .fillColor(this.primaryTextColor())
-                .supportSvg2(true);
-              Column({ space: 4 }) {
-                Text('2. 导入已有账号')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.primaryTextColor());
-                Text('从“从其他应用导入”选择 Stratum 备份文件或 URI list 文本；也可选择恢复 FUN 加密备份。备份恢复会合并账号。')
-                  .fontSize(14)
-                  .fontColor(this.secondaryTextColor());
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1);
-            }
-            .width('100%')
-            .alignItems(VerticalAlign.Top);
-            Row({ space: 12 }) {
-              Image($rawfile('check.svg'))
-                .width(28)
-                .height(28)
-                .fillColor(this.primaryTextColor())
-                .supportSvg2(true);
-              Column({ space: 4 }) {
-                Text('3. 检查并保存')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.primaryTextColor());
-                Text('确认发行方、用户名和密钥正确后点击“添加”。如需整理账号，可在账号菜单的“指定分组”中新建分组并直接分配。')
-                  .fontSize(14)
-                  .fontColor(this.secondaryTextColor());
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1);
-            }
-            .width('100%')
-            .alignItems(VerticalAlign.Top);
-            Text('验证码在本机生成。请妥善保管密钥和备份密码。')
-              .width('100%')
-              .fontSize(13)
-              .fontColor(this.secondaryTextColor());
+          Column({ space: 20 }) {
+            this.guideSection('开始之前',
+              '先在要保护的服务中打开双重验证或两步验证设置，选择验证器应用。服务通常会提供二维码或设置密钥；登录密码和短信验证码不是设置密钥。\n\n在本应用首页点击“+”选择添加方式。完成后，将本应用显示的验证码输入服务页面，按服务提示完成绑定。');
+            this.guideSection('扫描二维码',
+              '1. 在服务的双重验证设置中显示二维码。\n2. 点击“+”→“扫描二维码”，用相机对准二维码；也可在扫描界面从相册选择图片。\n3. 识别后检查发行方、用户名及其他信息；如果提示需要 PIN，请补充后点击“添加”。\n\n迁移二维码会显示账号数量，确认后导入；已存在的相同密钥会跳过。如有多个迁移二维码，请逐个扫描。');
+            this.guideSection('输入密钥',
+              '1. 在服务的双重验证设置中选择“无法扫描”或手动设置，取得设置密钥。\n2. 点击“+”→“输入密钥”，填写发行方（服务名称）和密钥，用户名可选。\n3. 默认类型为基于时间的 TOTP。若服务指定其他类型，在顶部选择相应类型；部分类型还需填写 PIN。\n4. 需要时展开“显示高级选项”，按服务提供的信息设置算法、位数、时间间隔或 HOTP 计数器，然后点击“添加”。\n\n通常 TOTP 使用 SHA1、6 位和 30 秒；只有服务要求不同时才需修改。除 mOTP 使用十六进制密钥外，密钥使用 Base32 格式。');
+            this.guideSection('输入 URL',
+              '1. 点击“+”→“输入 URL”，在输入框中粘贴完整链接。\n2. 点击“解析 URI”，检查自动填入的资料；如提示需要 PIN，请补充。\n3. 点击“添加”。\n\n支持 otpauth://、motp:// 和 otpauth-migration:// 迁移 URI；普通网站的 https:// 登录地址不能代替验证器 URI。URI 中包含密钥，请勿分享。');
+            this.guideSection('导入文件',
+              '点击“+”→“导入 URL 清单”，选择 UTF-8 文本文件，每行一个 otpauth:// 或 motp:// URI，空行会忽略。需要额外 PIN 的记录请使用单条 URL 添加。\n\n点击“+”→“导入其他文件”，选择兼容的备份文件；无法自动识别时选择文件格式，并按提示输入密码。导入结果和未能导入的记录会通过提示显示。');
+            this.guideSection('恢复与备份',
+              '恢复：点击“+”→“恢复备份”，选择 FUN 的 .funbackup 或旧版 .authpro 文件，输入备份密码，再确认“合并并导入”。\n\n导出：在首页菜单选择“备份”，可导出 FUN 加密备份或 URL 清单。URL 清单未加密，也不包含 PIN、分组和图标；需要 PIN 的账号须通过单条 URL 导入。完整备份请选择 FUN 格式。恢复和文件导入会与现有账号合并；相同密钥的账号会更新，其他账号不会被清空。');
+            this.guideSection('使用与排查',
+              '在首页点击账号可复制验证码（可在设置中关闭）；HOTP 复制后计数器会前进。账号右侧菜单可编辑详情、分组、图标或显示二维码。\n\n如果验证码不正确，请检查手机时间是否自动同步，并核对密钥、类型、算法、位数和时间间隔；HOTP 还需核对计数器。迁移后先确认新验证码可用，再删除旧设备上的账号。');
+            this.guideSection('安全提示',
+              '密钥、二维码、URI 和备份都可能用于生成验证码，请勿发送给他人或上传到不可信网站。妥善保存加密备份及密码；验证码在本机生成，但本地账号数据没有单独的密码加密保护。');
           }
           .width('100%')
           .padding({ left: 20, right: 20, bottom: 16 });
@@ -3136,7 +3232,7 @@ struct Index {
           });
       }
       .width('100%')
-      .height('70%')
+      .height('82%')
       .backgroundColor(this.pageColor())
       .borderRadius({ topLeft: 16, topRight: 16 });
     }
@@ -3305,32 +3401,6 @@ struct Index {
             }
             .scrollable(ScrollDirection.Horizontal)
             .scrollBar(BarState.Off);
-            Text('从二维码或文本 URI 导入')
-              .fontSize(14)
-              .fontColor(this.secondaryTextColor());
-            TextInput({ placeholder: '粘贴 otpauth:// 或 motp:// URI', text: this.uriText })
-              .height(56)
-              .backgroundColor('transparent')
-              .border({ width: 1, color: this.darkMode ? '#737A82' : '#71787E', radius: 4 })
-              .padding({ left: 16, right: 16 })
-              .onChange((value: string) => this.uriText = value);
-            Row({ space: 8 }) {
-              Button('解析 URI')
-                .layoutWeight(1)
-                .backgroundColor(this.surfaceColor())
-                .fontColor(this.primaryTextColor())
-                .onClick(() => this.parseOtpUriField());
-              Button('扫描二维码')
-                .layoutWeight(1)
-                .backgroundColor(this.surfaceColor())
-                .fontColor(this.primaryTextColor())
-                .onClick(() => this.scanOtpUri());
-            }
-          }
-          if (this.statusMessage.length > 0) {
-            Text(this.statusMessage)
-              .fontSize(13)
-              .fontColor(this.darkMode ? '#FFB4AB' : '#BA1A1A');
           }
         }
         .width('100%')
@@ -3369,6 +3439,62 @@ struct Index {
   }
 
   @Builder
+  private uriEditorSheet() {
+    Column() {
+      Blank().layoutWeight(1).onClick(() => {
+        this.showUriEditor = false;
+        this.uriText = '';
+      });
+      Column({ space: 16 }) {
+        this.sheetHandle();
+        Text('输入 URI')
+          .width('100%')
+          .fontSize(22)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.primaryTextColor())
+          .textAlign(TextAlign.Center);
+        TextArea({ placeholder: '粘贴 otpauth://、motp:// 或迁移 URI', text: this.uriText })
+          .width('100%')
+          .height(120)
+          .fontSize(16)
+          .fontColor(this.primaryTextColor())
+          .backgroundColor('transparent')
+          .border({ width: 1, color: this.darkMode ? '#737A82' : '#71787E', radius: 4 })
+          .padding(16)
+          .onChange((value: string) => {
+            this.uriText = value;
+          });
+        Row({ space: 12 }) {
+          Button('取消')
+            .layoutWeight(1)
+            .height(48)
+            .backgroundColor('transparent')
+            .fontColor(this.primaryColor())
+            .onClick(() => {
+              this.showUriEditor = false;
+              this.uriText = '';
+            });
+          Button('解析 URI')
+            .layoutWeight(1)
+            .height(48)
+            .backgroundColor(this.primaryColor())
+            .fontColor('#FFFFFF')
+            .borderRadius(8)
+            .onClick(() => this.parseOtpUriField());
+        }
+        .width('100%');
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, bottom: 20 })
+      .backgroundColor(this.pageColor())
+      .borderRadius({ topLeft: 16, topRight: 16 });
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#99000000');
+  }
+
+  @Builder
   private passwordDialog() {
     Column() {
       Blank().layoutWeight(1).onClick(() => {
@@ -3394,11 +3520,6 @@ struct Index {
         TextInput({ placeholder: '备份密码', text: this.password })
           .type(InputType.Password)
           .onChange((value: string) => this.password = value);
-        if (this.statusMessage.length > 0) {
-          Text(this.statusMessage)
-            .fontSize(13)
-            .fontColor('#B42318');
-        }
         Row({ space: 8 }) {
           Button('取消')
             .layoutWeight(1)
@@ -3581,6 +3702,9 @@ struct Index {
         .height('100%')
         .backgroundColor('#99000000');
       }
+      if (this.showUriEditor) {
+        this.uriEditorSheet();
+      }
       if (this.showPasswordDialog) {
         this.passwordDialog();
       }
@@ -3604,6 +3728,9 @@ struct Index {
       }
       if (this.showQrCopyWarning) {
         this.qrCopyWarningDialog();
+      }
+      if (this.showUrlExportWarning) {
+        this.urlExportWarningDialog();
       }
       if (this.isBackupBusy || this.isIconPackBusy) {
         Column({ space: 12 }) {

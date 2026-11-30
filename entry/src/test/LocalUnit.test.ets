@@ -1,7 +1,8 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { decryptAuthPro, decryptFunBackup, encryptAuthPro, encryptFunBackup, encryptLegacyAuthPro } from '../main/ets/model/backup';
-import { AuthenticatorRecord, AuthenticatorType, computeMotp, computeOtp, createAuthenticator, emptyVault, parseOtpUri, utf8Bytes } from '../main/ets/model/otp';
+import { AuthenticatorRecord, AuthenticatorType, computeMotp, computeOtp, createAuthenticator, emptyVault, exportOtpUriList, parseOtpUri, utf8Bytes } from '../main/ets/model/otp';
 import { parseGoogleMigrationUri } from '../main/ets/model/migration';
+import { localizeErrorMessage } from '../main/ets/model/messages';
 import util from '@ohos.util';
 
 function testAuthenticator(type: AuthenticatorType, secret: string): AuthenticatorRecord {
@@ -13,6 +14,58 @@ function testAuthenticator(type: AuthenticatorType, secret: string): Authenticat
 
 export default function localUnitTest() {
   describe('Authenticator core', () => {
+    it('localizes validation, import and unexpected error messages', 0, () => {
+      expect(localizeErrorMessage('The secret must be a valid Base32 value.'))
+        .assertEqual('密钥必须是有效的 Base32 格式。');
+      expect(localizeErrorMessage('Line 3: This entry requires a 4-character PIN.'))
+        .assertEqual('第 3 行：此记录需要 4 位 PIN，请使用单条链接添加。');
+      expect(localizeErrorMessage('Line 2 is not an OTP URI.')).assertEqual('第 2 行不是有效的验证器链接。');
+      expect(localizeErrorMessage('The Aegis password is incorrect or the file is damaged.'))
+        .assertEqual('密码错误或备份文件已损坏。');
+      expect(localizeErrorMessage('所选备份文件为空或过大。')).assertEqual('所选备份文件为空或过大。');
+      expect(localizeErrorMessage('Unknown error with sensitive text'))
+        .assertEqual('操作失败，请检查输入、文件或设备权限后重试。');
+    });
+
+    it('exports URL lists without losing account names or OTP parameters', 0, () => {
+      const totp = testAuthenticator('TOTP', 'JBSWY3DPEHPK3PXP');
+      totp.period = 60;
+      const hotp = testAuthenticator('HOTP', 'GEZDGNBVGY3TQOJQ');
+      hotp.username = 'alice@example.com';
+      hotp.counter = 7;
+      const mobile = testAuthenticator('mOTP', '0123456789abcdef');
+      mobile.username = 'alice?example';
+      mobile.pin = '9876';
+      const lines = exportOtpUriList([totp, hotp, mobile]).trim().split('\n');
+      expect(lines.length).assertEqual(3);
+      expect(parseOtpUri(lines[0]).authenticator.username).assertEqual('');
+      expect(parseOtpUri(lines[0]).authenticator.period).assertEqual(60);
+      expect(parseOtpUri(lines[1]).authenticator.username).assertEqual('alice@example.com');
+      expect(parseOtpUri(lines[1]).authenticator.counter).assertEqual(7);
+      expect(parseOtpUri(lines[2]).authenticator.username).assertEqual('alice?example');
+      expect(parseOtpUri(lines[2]).pinRequiredLength).assertEqual(4);
+      expect(lines[2].includes('9876')).assertFalse();
+    });
+
+    it('refuses empty or unrepresentable URL lists', 0, () => {
+      let emptyRejected = false;
+      try {
+        exportOtpUriList([]);
+      } catch {
+        emptyRejected = true;
+      }
+      expect(emptyRejected).assertTrue();
+      const record = testAuthenticator('TOTP', 'JBSWY3DPEHPK3PXP');
+      record.issuer = 'Issuer: ambiguous';
+      let ambiguousRejected = false;
+      try {
+        exportOtpUriList([record]);
+      } catch {
+        ambiguousRejected = true;
+      }
+      expect(ambiguousRejected).assertTrue();
+    });
+
     it('matches RFC TOTP vectors for SHA-1, SHA-256, and SHA-512', 0, () => {
       const sha1Record = testAuthenticator('TOTP', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
       sha1Record.digits = 8;

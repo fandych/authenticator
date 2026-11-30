@@ -9,8 +9,9 @@ A native HarmonyOS phone port based on the behavior and backup format of [Stratu
 - HarmonyOS-styled account lists, native settings rows, adaptive colors, category and action menus, and sorting.
 - Search, categories, custom ordering, default/compact/tile views, code grouping, dark mode, and tap-to-copy with toast feedback.
 - Android's 793-light/237-dark service icon catalog, Stratum icon-pack import and management, account icon selection, and custom image icons.
-- Direct backup import from andOTP, FreeOTP, FreeOTP+, Aegis, Bitwarden, Ente Auth, Proton Authenticator, WinAuth, 2FAS, KeePass, LastPass, TOTP Authenticator, Authenticator Plus, and URI-list files.
+- Direct backup import from andOTP, FreeOTP, FreeOTP+, Aegis, Bitwarden, Ente Auth, Proton Authenticator, WinAuth, 2FAS, KeePass, LastPass, TOTP Authenticator, Authenticator Plus, and URL-list files. The file importer detects recognizable formats; select the source format when encrypted or ambiguous files cannot be identified.
 - Encrypted FUN `.funbackup` export and restore using Argon2id/AES-GCM; legacy `.authpro` and Stratum backups remain available as separate import paths.
+- URL-list export saves unencrypted OTP links, one per line. It omits PINs, categories and icons; PIN-dependent accounts require individual URL import. Use a FUN backup for a complete restore.
 - Backup imports merge with the local vault; an existing authenticator with the same secret is updated rather than deleting unrelated local records.
 - Offline code generation. No Internet permission is requested.
 
@@ -20,7 +21,7 @@ Account data is stored in the application's private preferences area. HarmonyOS 
 
 ## Known gaps
 
-This is not yet a one-to-one port of every upstream screen and converter. Wear OS and password/biometric database protection are not included yet. The four import entries that Android presents as web guides (Google Authenticator, Authy, Steam, and Blizzard) open their respective guides; Google migration QR import is supported directly.
+This is not yet a one-to-one port of every upstream screen and converter. Wear OS and password/biometric database protection are not included yet. Google migration QR import is supported directly.
 
 Authenticator Plus imports use its SQLCipher v3 parameter profile through HarmonyOS RelationalStore. A real Android export is still needed to verify interoperability with that encrypted database format.
 

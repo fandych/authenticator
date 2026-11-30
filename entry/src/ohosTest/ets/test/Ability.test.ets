@@ -6,7 +6,7 @@ import { AuthenticatorCategory, AuthenticatorRecord, AuthenticatorType, authenti
 import { parseStratumIconPack } from '../../../main/ets/model/iconpack';
 import { DEFAULT_ICON_KEYS, DARK_ICON_KEYS } from '../../../main/ets/model/iconcatalog';
 import { hasDarkIcon, iconKeyForIssuer, isDefaultIconKey } from '../../../main/ets/model/iconresolver';
-import { convertExternalBackup } from '../../../main/ets/model/imports';
+import { convertExternalBackup, detectImportFormat } from '../../../main/ets/model/imports';
 import { xchacha20poly1305 } from '../../../main/ets/model/noble-ciphers/chacha.js';
 import util from '@ohos.util';
 import * as kdbxweb from 'kdbxweb';
@@ -428,6 +428,29 @@ export default function abilityTest() {
       expected.fill(0);
     });
 
+    it('detects supported import formats and leaves ambiguous files for selection', 0, () => {
+      expect(detectImportFormat(utf8Bytes('AUTHENTICATORPROencrypted'))).assertEqual('stratum');
+      expect(detectImportFormat(utf8Bytes('AuthenticatorProencrypted'))).assertEqual('stratum');
+      expect(detectImportFormat(utf8Bytes('{"Authenticators":[]}'))).assertEqual('stratum');
+      expect(detectImportFormat(utf8Bytes('\uFEFF\n otpauth://totp/Test?secret=JBSWY3DPEHPK3PXP')))
+        .assertEqual('uri-list');
+      expect(detectImportFormat(utf8Bytes('[{"type":"TOTP","secret":"JBSWY3DPEHPK3PXP"}]')))
+        .assertEqual('andotp');
+      expect(detectImportFormat(utf8Bytes('{"version":1,"db":{"entries":[]}}'))).assertEqual('aegis');
+      expect(detectImportFormat(utf8Bytes('{"servicesEncrypted":"ciphertext"}'))).assertEqual('twofas');
+      expect(detectImportFormat(utf8Bytes('{"version":1,"kdfParams":{}}'))).assertEqual('ente');
+      expect(detectImportFormat(utf8Bytes('{"encrypted":true}'))).assertEqual('bitwarden');
+      expect(detectImportFormat(utf8Bytes('{"tokens":[]}'))).assertEqual('freeotp-plus');
+      expect(detectImportFormat(utf8Bytes('{"version":1,"entries":[]}'))).assertEqual('proton');
+      expect(detectImportFormat(utf8Bytes('{"version":3,"accounts":[]}'))).assertEqual('lastpass');
+      expect(detectImportFormat(new Uint8Array([0xac, 0xed, 0, 5]))).assertEqual('freeotp');
+      expect(detectImportFormat(new Uint8Array([0x03, 0xd9, 0xa2, 0x9a]))).assertEqual('keepass');
+      expect(detectImportFormat(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).assertEqual('winauth');
+      expect(detectImportFormat(utf8Bytes('encrypted data'))).assertEqual('unknown');
+      expect(detectImportFormat(utf8Bytes('{"unrecognized":true}'))).assertEqual('unknown');
+      expect(detectImportFormat(utf8Bytes('[]'))).assertEqual('unknown');
+    });
+
     it('imports WinAuth ZIPs containing OTP URI lists', 0, async () => {
       const archive = new util.Base64Helper().decodeSync(
         'UEsDBBQAAAAAAIi7eF39FDPwKwAAACsAAAAKAAAAYmFja3VwLnR4dG90cGF1dGg6Ly90b3RwL1Rlc3Q/c2VjcmV0PUpCU1dZM0RQRUhQSzNQWFBQSwECFAAUAAAAAACIu3hd/RQz8CsAAAArAAAACgAAAAAAAAAAAAAAgAEAAAAAYmFja3VwLnR4dFBLBQYAAAAAAQABADgAAABTAAAAAAA='
@@ -498,6 +521,17 @@ export default function abilityTest() {
       };
       const lastPass = await convertExternalBackup('lastpass', utf8Bytes(JSON.stringify(lastPassBackup)));
       expect(lastPass.vault.authenticators[0].categoryId.length > 0).assertTrue();
+    });
+
+    it('imports detected JSON backups with a UTF-8 BOM', 0, async () => {
+      const data = utf8Bytes('\uFEFF[{"type":"TOTP","secret":"JBSWY3DPEHPK3PXP","issuer":"Test"}]');
+      expect(detectImportFormat(data)).assertEqual('andotp');
+      const imported = await convertExternalBackup('andotp', data);
+      expect(imported.vault.authenticators[0].issuer).assertEqual('Test');
+      const stratum = utf8Bytes('\uFEFF{"Authenticators":[]}');
+      expect(detectImportFormat(stratum)).assertEqual('stratum');
+      const restored = await decryptAuthPro(stratum, '');
+      expect(restored.authenticators.length).assertEqual(0);
     });
 
     it('imports encrypted FreeOTP and TOTP Authenticator backups', 0, async () => {

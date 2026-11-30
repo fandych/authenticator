@@ -70,6 +70,60 @@ const TEXT_DECODER = new util.TextDecoder('utf-8');
 const BASE64 = new util.Base64Helper();
 const EMPTY_BYTES = new Uint8Array(0);
 
+export type DetectedImportFormat = ExternalImportFormat | 'stratum' | 'unknown';
+
+export function detectImportFormat(data: Uint8Array): DetectedImportFormat {
+  if (data.length === 0 || data.length > 32 * 1024 * 1024) {
+    throw new Error('The selected import file is empty or too large.');
+  }
+  const prefix = TEXT_DECODER.decodeToString(data.subarray(0, Math.min(data.length, 16)));
+  if (prefix.startsWith('AUTHENTICATORPRO') || prefix.startsWith('AuthenticatorPro')) {
+    return 'stratum';
+  }
+  if (data.length >= 4 && data[0] === 0xac && data[1] === 0xed && data[2] === 0 && data[3] === 5) {
+    return 'freeotp';
+  }
+  if (data.length >= 4 && data[0] === 0x03 && data[1] === 0xd9 && data[2] === 0xa2 && data[3] === 0x9a) {
+    return 'keepass';
+  }
+  if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x03 && data[3] === 0x04) {
+    return 'winauth';
+  }
+  if (!looksLikeJson(data)) {
+    const text = TEXT_DECODER.decodeToString(data).replace(/^\uFEFF/, '').trim();
+    return text.startsWith('otpauth://') || text.startsWith('motp://') ? 'uri-list' : 'unknown';
+  }
+  let parsed: Object;
+  try {
+    parsed = JSON.parse(TEXT_DECODER.decodeToString(data).replace(/^\uFEFF/, '')) as Object;
+  } catch {
+    return 'unknown';
+  }
+  if (Array.isArray(parsed)) {
+    if (parsed.length > 0) {
+      const first = parsed[0] as Record<string, Object>;
+      if (first !== null && typeof first === 'object' && first['secret'] !== undefined &&
+        first['type'] !== undefined) {
+        return 'andotp';
+      }
+    }
+    return 'unknown';
+  }
+  if (parsed === null || typeof parsed !== 'object') {
+    return 'unknown';
+  }
+  const root = parsed as Record<string, Object>;
+  if (Array.isArray(root['Authenticators'])) return 'stratum';
+  if (root['db'] !== undefined && root['version'] !== undefined) return 'aegis';
+  if (root['services'] !== undefined || root['servicesEncrypted'] !== undefined) return 'twofas';
+  if (root['kdfParams'] !== undefined && root['version'] !== undefined) return 'ente';
+  if (root['encrypted'] !== undefined || Array.isArray(root['items'])) return 'bitwarden';
+  if (Array.isArray(root['tokens'])) return 'freeotp-plus';
+  if (root['version'] === 1 && Array.isArray(root['entries'])) return 'proton';
+  if (root['version'] === 3 && Array.isArray(root['accounts'])) return 'lastpass';
+  return 'unknown';
+}
+
 export async function convertExternalBackup(format: ExternalImportFormat, data: Uint8Array,
   password: string = '', context?: common.Context): Promise<ExternalImportResult> {
   if (data.length === 0 || data.length > 32 * 1024 * 1024) {
@@ -1348,7 +1402,7 @@ function ensureImportHasAccounts(result: ExternalImportResult): void {
 }
 
 function parseJsonObject(data: Uint8Array, name: string): Record<string, Object> {
-  const parsed = JSON.parse(TEXT_DECODER.decodeToString(data)) as Object;
+  const parsed = JSON.parse(TEXT_DECODER.decodeToString(data).replace(/^\uFEFF/, '')) as Object;
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error(`The ${name} backup is not a JSON object.`);
   }
@@ -1453,7 +1507,7 @@ function readUint32(data: Uint8Array, offset: number): number {
 }
 
 function parseJsonArray(data: Uint8Array, name: string): Array<Object> {
-  const parsed = JSON.parse(TEXT_DECODER.decodeToString(data)) as Object;
+  const parsed = JSON.parse(TEXT_DECODER.decodeToString(data).replace(/^\uFEFF/, '')) as Object;
   if (!Array.isArray(parsed)) {
     throw new Error(`The ${name} backup does not contain a token list.`);
   }
