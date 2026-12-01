@@ -15,6 +15,7 @@ import { convertExternalBackup, detectImportFormat, EXTERNAL_IMPORT_OPTIONS, Ext
 import { localizeErrorMessage } from '../model/messages';
 import { countResourceName, formatLocalizedText, languageForLocale } from './Localization';
 import { sha1 } from '@noble/hashes/legacy.js';
+import bundleManager from '@ohos.bundle.bundleManager';
 import util from '@ohos.util';
 
 const TYPES: Array<AuthenticatorType> = ['TOTP', 'HOTP', 'mOTP', 'Steam', 'Yandex'];
@@ -55,6 +56,7 @@ struct Index {
   @State private showAdvancedOptions: boolean = false;
   @State private showTypeOptions: boolean = false;
   @State private settingsPage: string = 'main';
+  @State private appVersion: string = '';
   @State private viewMode: AuthenticatorViewMode = 'default';
   @State private sortMode: AuthenticatorSortMode = 'az';
   @State private codeGroupSize: number = 3;
@@ -140,6 +142,13 @@ struct Index {
 
   aboutToAppear(): void {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    try {
+      this.appVersion = bundleManager.getBundleInfoForSelfSync(
+        bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
+    } catch (error) {
+      console.error(`Unable to read the application version: ${JSON.stringify(error)}`);
+      this.appVersion = this.tr('about_version_unavailable');
+    }
     this.timerId = setInterval(() => {
       this.nowSeconds = Math.floor(Date.now() / 1000);
     }, 1000);
@@ -151,6 +160,72 @@ struct Index {
       clearInterval(this.timerId);
       this.timerId = -1;
     }
+  }
+
+  onBackPress(): boolean {
+    if (this.isBackupBusy || this.isIconPackBusy) {
+      return true;
+    }
+    if (this.showUrlExportWarning) {
+      this.showUrlExportWarning = false;
+    } else if (this.showQrCopyWarning) {
+      this.showQrCopyWarning = false;
+    } else if (this.showQrCodeDialog) {
+      this.closeQrCode();
+    } else if (this.showIconPackDeleteDialog) {
+      this.showIconPackDeleteDialog = false;
+    } else if (this.showIconPicker) {
+      this.showIconPicker = false;
+      this.iconPickerAuthenticatorId = '';
+    } else if (this.showMigrationDialog) {
+      this.cancelMigration();
+    } else if (this.showDeleteDialog) {
+      this.showDeleteDialog = false;
+    } else if (this.showRestoreDialog) {
+      this.cancelRestore();
+    } else if (this.showPasswordDialog) {
+      this.showPasswordDialog = false;
+      this.password = '';
+    } else if (this.showUriEditor) {
+      this.showUriEditor = false;
+      this.uriText = '';
+    } else if (this.showTypeOptions) {
+      this.showTypeOptions = false;
+    } else if (this.showEditor) {
+      this.showEditor = false;
+      this.showAdvancedOptions = false;
+      this.showTypeOptions = false;
+    } else if (this.categoryAssignmentId.length > 0) {
+      this.categoryAssignmentId = '';
+    } else if (this.reorderId.length > 0) {
+      this.reorderId = '';
+    } else if (this.accountMenuId.length > 0) {
+      this.accountMenuId = '';
+    } else if (this.showSortMenu) {
+      this.showSortMenu = false;
+    } else if (this.showGuide) {
+      this.showGuide = false;
+    } else if (this.showImportMenu) {
+      this.showImportMenu = false;
+    } else if (this.showAddMenu) {
+      this.showAddMenu = false;
+    } else if (this.showMainMenu) {
+      this.showMainMenu = false;
+    } else if (this.showCategoryMenu) {
+      this.showCategoryMenu = false;
+    } else if (this.showSettings) {
+      if (this.settingsPage !== 'main') {
+        this.settingsPage = 'main';
+      } else {
+        this.showSettings = false;
+      }
+    } else if (this.searchVisible) {
+      this.searchVisible = false;
+      this.searchText = '';
+    } else {
+      return false;
+    }
+    return true;
   }
 
   private async initialize(): Promise<void> {
@@ -1054,6 +1129,20 @@ struct Index {
       await this.context.startAbility({
         action: 'ohos.want.action.viewData',
         uri: 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2092872494661817600'
+      });
+    } catch (error) {
+      this.showToast(this.errorMessage(error));
+    }
+  }
+
+  private async openSourceRepository(): Promise<void> {
+    try {
+      if (this.context === null) {
+        throw new Error('Unable to access the application context.');
+      }
+      await this.context.startAbility({
+        action: 'ohos.want.action.viewData',
+        uri: 'https://github.com/fandych/authenticator'
       });
     } catch (error) {
       this.showToast(this.errorMessage(error));
@@ -2528,7 +2617,8 @@ struct Index {
             }
           });
         Text(this.settingsPage === 'categories' ? this.tr('ui_081') : this.settingsPage === 'backup' ? this.tr('ui_080') :
-          this.settingsPage === 'icons' ? this.tr('ui_034') : this.tr('ui_082'))
+          this.settingsPage === 'icons' ? this.tr('ui_034') :
+            this.settingsPage === 'about' ? this.tr('about_title') : this.tr('ui_082'))
           .fontSize(22)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.primaryTextColor());
@@ -2542,6 +2632,8 @@ struct Index {
         this.backupSettingsContent();
       } else if (this.settingsPage === 'icons') {
         this.iconPacksContent();
+      } else if (this.settingsPage === 'about') {
+        this.aboutSettingsContent();
       } else {
         this.generalSettingsContent();
       }
@@ -2676,18 +2768,12 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1);
-          Button() {
-            this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
-          }
-            .width(48)
-            .height(48)
-            .padding(0)
-            .backgroundColor('transparent')
-            .accessibilityText(this.tr('ui_117'))
-            .onClick(() => this.settingsPage = 'backup');
+          this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
         }
         .width('100%')
-        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 })
+        .onClick(() => this.settingsPage = 'backup');
         Row() {
           Column({ space: 4 }) {
             Text(this.tr('ui_081'))
@@ -2699,23 +2785,34 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1);
-          Button() {
-            this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
-          }
-            .width(48)
-            .height(48)
-            .padding(0)
-            .backgroundColor('transparent')
-            .accessibilityText(this.tr('ui_120'))
-            .onClick(() => this.settingsPage = 'categories');
+          this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
         }
         .width('100%')
-        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 })
+        .onClick(() => this.settingsPage = 'categories');
         Text(this.tr('ui_121'))
           .width('100%')
           .fontSize(16)
           .fontColor(this.secondaryTextColor())
           .padding({ left: 16, top: 12, bottom: 8 });
+        Row() {
+          Column({ space: 4 }) {
+            Text(this.tr('about_title'))
+              .fontSize(16)
+              .fontColor(this.primaryTextColor());
+            Text(this.tr('about_settings_summary'))
+              .fontSize(14)
+              .fontColor(this.secondaryTextColor());
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+          this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 })
+        .onClick(() => this.settingsPage = 'about');
         Row() {
           Column({ space: 4 }) {
             Text(this.tr('ui_122'))
@@ -2730,10 +2827,90 @@ struct Index {
           this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
         }
         .width('100%')
+        .alignItems(VerticalAlign.Center)
         .padding({ left: 20, right: 20, top: 16, bottom: 16 })
         .onClick(() => this.openPrivacyPolicy());
         Text(this.tr('ui_124'))
           .fontSize(12)
+          .fontColor(this.secondaryTextColor())
+          .padding({ left: 20, right: 20, top: 12, bottom: 20 });
+      }
+    }
+    .layoutWeight(1)
+    .scrollBar(BarState.Auto);
+  }
+
+  @Builder
+  private aboutSettingsContent() {
+    Scroll() {
+      Column({ space: 0 }) {
+        Row() {
+          Column({ space: 4 }) {
+            Text(this.tr('about_version'))
+              .fontSize(16)
+              .fontColor(this.primaryTextColor());
+            Text(this.appVersion)
+              .fontSize(14)
+              .fontColor(this.secondaryTextColor());
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
+        Row() {
+          Column({ space: 4 }) {
+            Text(this.tr('about_developer'))
+              .fontSize(16)
+              .fontColor(this.primaryTextColor());
+            Text('Fandy Chen')
+              .fontSize(14)
+              .fontColor(this.secondaryTextColor());
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
+        Row() {
+          Column({ space: 4 }) {
+            Text(this.tr('about_license'))
+              .fontSize(16)
+              .fontColor(this.primaryTextColor());
+            Text('GPL-3.0')
+              .fontSize(14)
+              .fontColor(this.secondaryTextColor());
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
+        Row() {
+          Column({ space: 4 }) {
+            Text(this.tr('about_source'))
+              .fontSize(16)
+              .fontColor(this.primaryTextColor());
+            Text('https://github.com/fandych/authenticator')
+              .fontSize(14)
+              .fontColor(this.primaryColor())
+              .wordBreak(WordBreak.BREAK_ALL);
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+          this.uiIcon('mdi-chevron-right.svg', 24, () => this.secondaryTextColor());
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 })
+        .onClick(() => this.openSourceRepository());
+        Text(this.tr('about_other_information'))
+          .width('100%')
+          .fontSize(16)
+          .fontColor(this.secondaryTextColor())
+          .padding({ left: 16, top: 12, bottom: 8 });
+        Text(this.tr('about_description'))
+          .fontSize(14)
           .fontColor(this.secondaryTextColor())
           .padding({ left: 20, right: 20, top: 12, bottom: 20 });
       }

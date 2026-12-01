@@ -979,6 +979,42 @@
     {
       "name": "migration_summary_other_other",
       "value": "The QR code contains {0} accounts; {1} are new. Duplicate secrets will be skipped."
+    },
+    {
+      "name": "about_title",
+      "value": "About us"
+    },
+    {
+      "name": "about_settings_summary",
+      "value": "Version, developer and open-source information"
+    },
+    {
+      "name": "about_version",
+      "value": "Version"
+    },
+    {
+      "name": "about_developer",
+      "value": "Developer"
+    },
+    {
+      "name": "about_license",
+      "value": "License"
+    },
+    {
+      "name": "about_source",
+      "value": "Open-source address"
+    },
+    {
+      "name": "about_other_information",
+      "value": "Other information"
+    },
+    {
+      "name": "about_description",
+      "value": "FUN Authenticator generates codes offline and keeps account data on this device."
+    },
+    {
+      "name": "about_version_unavailable",
+      "value": "Unavailable"
     }
   ]
 }
