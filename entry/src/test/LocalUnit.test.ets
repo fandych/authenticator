@@ -21,10 +21,29 @@ export default function localUnitTest() {
         .assertEqual('第 3 行：此记录需要 4 位 PIN，请使用单条链接添加。');
       expect(localizeErrorMessage('Line 2 is not an OTP URI.')).assertEqual('第 2 行不是有效的验证器链接。');
       expect(localizeErrorMessage('The Aegis password is incorrect or the file is damaged.'))
-        .assertEqual('密码错误或备份文件已损坏。');
-      expect(localizeErrorMessage('所选备份文件为空或过大。')).assertEqual('所选备份文件为空或过大。');
+        .assertEqual('Aegis 密码错误或文件已损坏。');
+      expect(localizeErrorMessage('未知错误包含敏感内容')).assertEqual('操作失败，请检查输入、文件或设备权限后重试。');
       expect(localizeErrorMessage('Unknown error with sensitive text'))
         .assertEqual('操作失败，请检查输入、文件或设备权限后重试。');
+      expect(localizeErrorMessage('There are no accounts to export.')).assertEqual('没有账号可导出。');
+      expect(localizeErrorMessage('Account 2 cannot be fully represented as a URL; use a FUN encrypted backup.'))
+        .assertEqual('第 2 个账号无法完整表示为 URL，请使用 FUN 加密备份。');
+      expect(localizeErrorMessage('The secret must be a valid Base32 value.', 'en'))
+        .assertEqual('The secret must be a valid Base32 value.');
+      expect(localizeErrorMessage('Line 3: This entry requires a 4-character PIN.', 'en'))
+        .assertEqual('Line 3: This entry requires a 4-character PIN.');
+      expect(localizeErrorMessage('Unknown error with sensitive text', 'en'))
+        .assertEqual('Operation failed. Check the input, file, or device permissions and try again.');
+      expect(localizeErrorMessage('The digits value in this URI is invalid.', 'en'))
+        .assertEqual('The digits value in this URI is invalid.');
+      expect(localizeErrorMessage('The secret value in this URI is invalid.', 'en'))
+        .assertEqual('The file or data is invalid or damaged.');
+      expect(localizeErrorMessage('The FreeOTP backup does not contain its master key.'))
+        .assertEqual('FreeOTP 备份缺少主密钥。');
+      expect(localizeErrorMessage('Unable to derive the import key: sensitive details', 'en'))
+        .assertEqual('Unable to derive the import key.');
+      expect(localizeErrorMessage('Unable to derive the import key with scrypt: sensitive details'))
+        .assertEqual('无法派生导入密钥。');
     });
 
     it('exports URL lists without losing account names or OTP parameters', 0, () => {

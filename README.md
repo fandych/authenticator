@@ -14,6 +14,7 @@ A native HarmonyOS phone port based on the behavior and backup format of [Stratu
 - URL-list export saves unencrypted OTP links, one per line. It omits PINs, categories and icons; PIN-dependent accounts require individual URL import. Use a FUN backup for a complete restore.
 - Backup imports merge with the local vault; an existing authenticator with the same secret is updated rather than deleting unrelated local records.
 - Offline code generation. No Internet permission is requested.
+- The interface follows the system language: all Chinese locales use Simplified Chinese; English and other locales use English. There is no in-app language selector.
 
 FUN backups use a versioned, app-specific encrypted envelope. Argon2id retains its 64 MiB/three-iteration/four-lane parameters and uses the native Rust binding for faster derivation. Legacy backup JSON parsing runs in HarmonyOS TaskPool, and legacy PBKDF2 uses the asynchronous CryptoKit API.
 

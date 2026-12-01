@@ -1,3 +1,5 @@
+import { curves } from '@kit.ArkUI';
+
 @Entry
 @Component
 struct Splash {
@@ -14,6 +16,13 @@ struct Splash {
       clearTimeout(this.timeoutId);
       this.timeoutId = -1;
     }
+  }
+
+  pageTransition() {
+    PageTransitionEnter({ curve: curves.springMotion(0.35, 1, 0) })
+      .opacity(0)
+    PageTransitionExit({ curve: curves.springMotion(0.35, 1, 0) })
+      .opacity(0)
   }
 
   build() {

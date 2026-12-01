@@ -11,6 +11,974 @@
     {
       "name": "EntryAbility_label",
       "value": "FUN Auth"
+    },
+    {
+      "name": "ui_000",
+      "value": "OK"
+    },
+    {
+      "name": "ui_001",
+      "value": "All"
+    },
+    {
+      "name": "ui_002",
+      "value": "Uncategorized"
+    },
+    {
+      "name": "ui_003",
+      "value": "Account added."
+    },
+    {
+      "name": "ui_004",
+      "value": "Account saved."
+    },
+    {
+      "name": "ui_005",
+      "value": "Code copied."
+    },
+    {
+      "name": "ui_006",
+      "value": "Ordering is locked."
+    },
+    {
+      "name": "ui_007",
+      "value": "Enter a category name."
+    },
+    {
+      "name": "ui_008",
+      "value": "Category added."
+    },
+    {
+      "name": "ui_009",
+      "value": "Category deleted; accounts moved to Uncategorized."
+    },
+    {
+      "name": "ui_010",
+      "value": "Account recognized. Check the details before saving."
+    },
+    {
+      "name": "ui_011",
+      "value": "Selecting backup file…"
+    },
+    {
+      "name": "ui_012",
+      "value": "Selecting import file…"
+    },
+    {
+      "name": "ui_013",
+      "value": "Identifying import file…"
+    },
+    {
+      "name": "ui_014",
+      "value": "import file"
+    },
+    {
+      "name": "ui_015",
+      "value": "The selected import format is not supported."
+    },
+    {
+      "name": "ui_016",
+      "value": "Choose an import file first."
+    },
+    {
+      "name": "ui_017",
+      "value": "Enter the source app's backup password."
+    },
+    {
+      "name": "ui_018",
+      "value": "Enter a backup password."
+    },
+    {
+      "name": "ui_019",
+      "value": "Reading and decrypting backup…"
+    },
+    {
+      "name": "ui_020",
+      "value": "Reading Stratum backup…"
+    },
+    {
+      "name": "ui_021",
+      "value": "Stratum backup file"
+    },
+    {
+      "name": "ui_022",
+      "value": "Merging and saving backup…"
+    },
+    {
+      "name": "ui_023",
+      "value": "Backup merged."
+    },
+    {
+      "name": "ui_024",
+      "value": "Creating encrypted FUN backup…"
+    },
+    {
+      "name": "ui_025",
+      "value": "Encrypted FUN backup saved."
+    },
+    {
+      "name": "ui_026",
+      "value": "Exporting URL list…"
+    },
+    {
+      "name": "ui_027",
+      "value": "The URL list is too large to export."
+    },
+    {
+      "name": "ui_028",
+      "value": "URL list|.txt"
+    },
+    {
+      "name": "ui_029",
+      "value": "URL list saved. Keep it safe."
+    },
+    {
+      "name": "ui_030",
+      "value": "backup file"
+    },
+    {
+      "name": "ui_031",
+      "value": "The file could not be written completely."
+    },
+    {
+      "name": "ui_032",
+      "value": "Selecting icon pack…"
+    },
+    {
+      "name": "ui_033",
+      "value": "Importing icon pack…"
+    },
+    {
+      "name": "ui_034",
+      "value": "icon pack"
+    },
+    {
+      "name": "ui_035",
+      "value": "The local data store is not ready. Try again later."
+    },
+    {
+      "name": "ui_036",
+      "value": "Deleting icon pack…"
+    },
+    {
+      "name": "ui_037",
+      "value": "Icon pack deleted; applied icons remain."
+    },
+    {
+      "name": "ui_038",
+      "value": "URI copied. Keep it safe."
+    },
+    {
+      "name": "ui_039",
+      "value": "The selected default icon is unavailable."
+    },
+    {
+      "name": "ui_040",
+      "value": "Icon updated."
+    },
+    {
+      "name": "ui_041",
+      "value": "Default icon restored."
+    },
+    {
+      "name": "ui_042",
+      "value": "Selecting image…"
+    },
+    {
+      "name": "ui_043",
+      "value": "Reading image…"
+    },
+    {
+      "name": "ui_044",
+      "value": "image"
+    },
+    {
+      "name": "ui_045",
+      "value": "Account deleted."
+    },
+    {
+      "name": "ui_046",
+      "value": "All accounts in the QR code already exist."
+    },
+    {
+      "name": "ui_047",
+      "value": "Invalid file or data format."
+    },
+    {
+      "name": "ui_048",
+      "value": "Operation failed. Check your input or device permissions and try again."
+    },
+    {
+      "name": "ui_049",
+      "value": "Category updated."
+    },
+    {
+      "name": "ui_050",
+      "value": "This category already exists."
+    },
+    {
+      "name": "ui_051",
+      "value": "Category added and assigned."
+    },
+    {
+      "name": "ui_052",
+      "value": "Alphabetical (A to Z)"
+    },
+    {
+      "name": "ui_053",
+      "value": "Alphabetical (Z to A)"
+    },
+    {
+      "name": "ui_054",
+      "value": "Copies (descending)"
+    },
+    {
+      "name": "ui_055",
+      "value": "Copies (ascending)"
+    },
+    {
+      "name": "ui_056",
+      "value": "Custom"
+    },
+    {
+      "name": "ui_057",
+      "value": "Compact"
+    },
+    {
+      "name": "ui_058",
+      "value": "Tile"
+    },
+    {
+      "name": "ui_059",
+      "value": "Default"
+    },
+    {
+      "name": "ui_060",
+      "value": "No grouping"
+    },
+    {
+      "name": "ui_061",
+      "value": "Groups of two"
+    },
+    {
+      "name": "ui_062",
+      "value": "Groups of four"
+    },
+    {
+      "name": "ui_063",
+      "value": "Two groups"
+    },
+    {
+      "name": "ui_064",
+      "value": "Three groups"
+    },
+    {
+      "name": "ui_065",
+      "value": "Groups of three"
+    },
+    {
+      "name": "ui_066",
+      "value": "Search"
+    },
+    {
+      "name": "ui_067",
+      "value": "Close search"
+    },
+    {
+      "name": "ui_068",
+      "value": "Generate and copy code"
+    },
+    {
+      "name": "ui_069",
+      "value": "Counter-based (HOTP)"
+    },
+    {
+      "name": "ui_070",
+      "value": "Time-based (TOTP)"
+    },
+    {
+      "name": "ui_071",
+      "value": "No accounts yet"
+    },
+    {
+      "name": "ui_072",
+      "value": "No matching accounts"
+    },
+    {
+      "name": "ui_073",
+      "value": "If you are new, add an account below or import an existing authenticator."
+    },
+    {
+      "name": "ui_074",
+      "value": "Try another search or category."
+    },
+    {
+      "name": "ui_075",
+      "value": "Getting started"
+    },
+    {
+      "name": "ui_076",
+      "value": "Import URL list"
+    },
+    {
+      "name": "ui_077",
+      "value": "Restore from backup"
+    },
+    {
+      "name": "ui_078",
+      "value": "Add account"
+    },
+    {
+      "name": "ui_079",
+      "value": "Menu"
+    },
+    {
+      "name": "ui_080",
+      "value": "Backup"
+    },
+    {
+      "name": "ui_081",
+      "value": "Categories"
+    },
+    {
+      "name": "ui_082",
+      "value": "Settings"
+    },
+    {
+      "name": "ui_083",
+      "value": "Select category"
+    },
+    {
+      "name": "ui_084",
+      "value": "Add"
+    },
+    {
+      "name": "ui_085",
+      "value": "Scan QR code"
+    },
+    {
+      "name": "ui_086",
+      "value": "Enter key"
+    },
+    {
+      "name": "ui_087",
+      "value": "Enter URL"
+    },
+    {
+      "name": "ui_088",
+      "value": "Import other file"
+    },
+    {
+      "name": "ui_089",
+      "value": "Restore backup"
+    },
+    {
+      "name": "ui_090",
+      "value": "File not recognized. Select a format"
+    },
+    {
+      "name": "ui_091",
+      "value": "Unlock ordering"
+    },
+    {
+      "name": "ui_092",
+      "value": "Lock ordering"
+    },
+    {
+      "name": "ui_093",
+      "value": "Edit"
+    },
+    {
+      "name": "ui_094",
+      "value": "Edit details"
+    },
+    {
+      "name": "ui_095",
+      "value": "Change icon"
+    },
+    {
+      "name": "ui_096",
+      "value": "Assign category"
+    },
+    {
+      "name": "ui_097",
+      "value": "Show QR code"
+    },
+    {
+      "name": "ui_098",
+      "value": "Reorder"
+    },
+    {
+      "name": "ui_099",
+      "value": "Delete"
+    },
+    {
+      "name": "ui_100",
+      "value": "Move up"
+    },
+    {
+      "name": "ui_101",
+      "value": "Move down"
+    },
+    {
+      "name": "ui_102",
+      "value": "New category name"
+    },
+    {
+      "name": "ui_103",
+      "value": "Back"
+    },
+    {
+      "name": "ui_104",
+      "value": "General"
+    },
+    {
+      "name": "ui_105",
+      "value": "Tap to copy"
+    },
+    {
+      "name": "ui_106",
+      "value": "Copy the code to the clipboard when tapped"
+    },
+    {
+      "name": "ui_107",
+      "value": "Show usernames"
+    },
+    {
+      "name": "ui_108",
+      "value": "Show account names on authenticator cards"
+    },
+    {
+      "name": "ui_109",
+      "value": "Security"
+    },
+    {
+      "name": "ui_110",
+      "value": "Dark theme"
+    },
+    {
+      "name": "ui_111",
+      "value": "Use a dark interface"
+    },
+    {
+      "name": "ui_112",
+      "value": "Appearance"
+    },
+    {
+      "name": "ui_113",
+      "value": "View"
+    },
+    {
+      "name": "ui_114",
+      "value": "Choose the authenticator list view"
+    },
+    {
+      "name": "ui_115",
+      "value": "Code grouping"
+    },
+    {
+      "name": "ui_116",
+      "value": "Choose how code digits are grouped"
+    },
+    {
+      "name": "ui_117",
+      "value": "Backup and restore"
+    },
+    {
+      "name": "ui_118",
+      "value": "Export an encrypted FUN backup or URL list"
+    },
+    {
+      "name": "ui_119",
+      "value": "Manage authenticator categories"
+    },
+    {
+      "name": "ui_120",
+      "value": "Manage categories"
+    },
+    {
+      "name": "ui_121",
+      "value": "About"
+    },
+    {
+      "name": "ui_122",
+      "value": "Privacy policy"
+    },
+    {
+      "name": "ui_123",
+      "value": "View the app privacy policy"
+    },
+    {
+      "name": "ui_124",
+      "value": "Codes are generated offline; account data stays in the app's local sandbox."
+    },
+    {
+      "name": "ui_125",
+      "value": "Category name"
+    },
+    {
+      "name": "ui_126",
+      "value": "Add category"
+    },
+    {
+      "name": "ui_127",
+      "value": "No categories yet."
+    },
+    {
+      "name": "ui_128",
+      "value": "FUN backups are encrypted with Argon2id and AES-GCM. URL lists are unencrypted and contain account secrets; keep them safe."
+    },
+    {
+      "name": "ui_129",
+      "value": "Export encrypted FUN backup"
+    },
+    {
+      "name": "ui_130",
+      "value": "Export URL list"
+    },
+    {
+      "name": "ui_131",
+      "value": "After importing a Stratum icon pack, use its icons under Change icon on an account. Deleting a pack does not remove applied icons."
+    },
+    {
+      "name": "ui_132",
+      "value": "Import icon pack"
+    },
+    {
+      "name": "ui_133",
+      "value": "Browse downloadable icon packs"
+    },
+    {
+      "name": "ui_134",
+      "value": "No icon packs imported yet."
+    },
+    {
+      "name": "ui_135",
+      "value": "View source"
+    },
+    {
+      "name": "ui_136",
+      "value": "Account QR code"
+    },
+    {
+      "name": "ui_137",
+      "value": "The QR code contains the account secret. Do not share it."
+    },
+    {
+      "name": "ui_138",
+      "value": "Close"
+    },
+    {
+      "name": "ui_139",
+      "value": "Copy URI"
+    },
+    {
+      "name": "ui_140",
+      "value": "Export URL list?"
+    },
+    {
+      "name": "ui_141",
+      "value": "The list is unencrypted and contains account secrets. Save it only to a trusted location. It excludes PINs, categories and icons; PIN-dependent accounts must be imported individually and their PINs supplied. Use an encrypted FUN backup for a complete restore."
+    },
+    {
+      "name": "ui_142",
+      "value": "Cancel"
+    },
+    {
+      "name": "ui_143",
+      "value": "Continue export"
+    },
+    {
+      "name": "ui_144",
+      "value": "Copy account URI?"
+    },
+    {
+      "name": "ui_145",
+      "value": "The URI contains the account secret. Use it only between trusted devices or apps."
+    },
+    {
+      "name": "ui_146",
+      "value": "Copy"
+    },
+    {
+      "name": "ui_147",
+      "value": "Select icon"
+    },
+    {
+      "name": "ui_148",
+      "value": "Close icon picker"
+    },
+    {
+      "name": "ui_149",
+      "value": "Search icons"
+    },
+    {
+      "name": "ui_150",
+      "value": "Restore default icon"
+    },
+    {
+      "name": "ui_151",
+      "value": "Choose from image"
+    },
+    {
+      "name": "ui_152",
+      "value": "No matching icons."
+    },
+    {
+      "name": "ui_153",
+      "value": "Delete icon pack?"
+    },
+    {
+      "name": "ui_154",
+      "value": "Icons already applied to accounts will remain."
+    },
+    {
+      "name": "ui_155",
+      "value": "Close getting started guide"
+    },
+    {
+      "name": "ui_156",
+      "value": "Before you begin"
+    },
+    {
+      "name": "ui_157",
+      "value": "Open two-factor or two-step verification settings on the service you want to protect and choose an authenticator app. The service usually provides a QR code or setup key; your login password and SMS codes are not setup keys.\n\nTap + on the home screen and choose how to add the account. Then enter the code shown in this app on the service's page to complete setup."
+    },
+    {
+      "name": "ui_158",
+      "value": "1. Show the QR code in the service's two-factor authentication settings.\n2. Tap + → Scan QR code and point the camera at the code, or select an image from the album.\n3. Check the issuer, username and other details. If prompted for a PIN, enter it and tap Add.\n\nMigration QR codes show the number of accounts before confirmation. Existing duplicate secrets are skipped. Scan multiple migration QR codes one at a time."
+    },
+    {
+      "name": "ui_159",
+      "value": "1. Choose manual setup or Can't scan in the service's two-factor settings and obtain the setup key.\n2. Tap + → Enter key and enter the issuer (service name) and key; username is optional.\n3. Time-based TOTP is the default. Select another type at the top if required; some types also require a PIN.\n4. If needed, expand Show advanced options and set the algorithm, digits, period or HOTP counter as specified by the service, then tap Add.\n\nTOTP typically uses SHA1, six digits and 30 seconds; change these only if required. Keys use Base32, except mOTP which uses hexadecimal."
+    },
+    {
+      "name": "ui_160",
+      "value": "1. Tap + → Enter URL and paste the complete link.\n2. Tap Parse URI and check the populated details; supply a PIN if prompted.\n3. Tap Add.\n\notpauth://, motp:// and otpauth-migration:// migration URIs are supported; a normal https:// login address is not an authenticator URI. URIs contain secrets; do not share them."
+    },
+    {
+      "name": "ui_161",
+      "value": "Tap + → Import URL list and select a UTF-8 text file containing one otpauth:// or motp:// URI per line. Blank lines are ignored. Add records requiring a PIN individually via URL.\n\nTap + → Import other file to select a compatible backup. If it cannot be identified, choose its format and enter the password when prompted. A message shows the import result and failed records."
+    },
+    {
+      "name": "ui_162",
+      "value": "Restore and backup"
+    },
+    {
+      "name": "ui_163",
+      "value": "Restore: tap + → Restore backup, select a FUN .funbackup or legacy .authpro file, enter its password and confirm Merge and import.\n\nExport: choose Backup from the home menu to export an encrypted FUN backup or URL list. URL lists are unencrypted and exclude PINs, categories and icons; import PIN-dependent accounts individually via URL. Choose FUN for a complete backup. Restores and imports merge with existing accounts: matching secrets are updated and other accounts are retained."
+    },
+    {
+      "name": "ui_164",
+      "value": "Usage and troubleshooting"
+    },
+    {
+      "name": "ui_165",
+      "value": "Tap an account on the home screen to copy its code (this can be disabled in settings); copying HOTP advances its counter. Use the account menu to edit details, category or icon, or show its QR code.\n\nIf a code is incorrect, check automatic time synchronization and verify the secret, type, algorithm, digits and period; also check the HOTP counter. After migration, verify the new codes work before deleting accounts from the old device."
+    },
+    {
+      "name": "ui_166",
+      "value": "Security tips"
+    },
+    {
+      "name": "ui_167",
+      "value": "Secrets, QR codes, URIs and backups can be used to generate codes. Do not share them or upload them to untrusted sites. Store encrypted backups and their passwords safely. Codes are generated locally, but local account data is not protected by a separate password."
+    },
+    {
+      "name": "ui_168",
+      "value": "Start adding"
+    },
+    {
+      "name": "ui_169",
+      "value": "Enter the provided key"
+    },
+    {
+      "name": "ui_170",
+      "value": "Issuer (e.g. Google)"
+    },
+    {
+      "name": "ui_171",
+      "value": "Username (optional)"
+    },
+    {
+      "name": "ui_172",
+      "value": "Secret key"
+    },
+    {
+      "name": "ui_173",
+      "value": "Hide advanced options"
+    },
+    {
+      "name": "ui_174",
+      "value": "Show advanced options"
+    },
+    {
+      "name": "ui_175",
+      "value": "Icon identifier (optional)"
+    },
+    {
+      "name": "ui_176",
+      "value": "Algorithm"
+    },
+    {
+      "name": "ui_177",
+      "value": "Digits"
+    },
+    {
+      "name": "ui_178",
+      "value": "Period (seconds)"
+    },
+    {
+      "name": "ui_179",
+      "value": "Counter"
+    },
+    {
+      "name": "ui_180",
+      "value": "Save"
+    },
+    {
+      "name": "ui_181",
+      "value": "Enter URI"
+    },
+    {
+      "name": "ui_182",
+      "value": "Paste an otpauth://, motp:// or migration URI"
+    },
+    {
+      "name": "ui_183",
+      "value": "Parse URI"
+    },
+    {
+      "name": "ui_184",
+      "value": "Import Stratum file"
+    },
+    {
+      "name": "ui_185",
+      "value": "Restore FUN backup"
+    },
+    {
+      "name": "ui_186",
+      "value": "This format is only for FUN Authenticator. The password is used only for this encryption and is not saved."
+    },
+    {
+      "name": "ui_187",
+      "value": "Enter the source app's backup password. It is not saved or logged."
+    },
+    {
+      "name": "ui_188",
+      "value": "Enter the Stratum backup password; leave blank for unencrypted JSON backups. The password is not saved."
+    },
+    {
+      "name": "ui_189",
+      "value": "Enter the FUN backup password. It is not saved."
+    },
+    {
+      "name": "ui_190",
+      "value": "Backup password"
+    },
+    {
+      "name": "ui_191",
+      "value": "Continue"
+    },
+    {
+      "name": "ui_192",
+      "value": "Confirm backup restore"
+    },
+    {
+      "name": "ui_193",
+      "value": "Merge and import"
+    },
+    {
+      "name": "ui_194",
+      "value": "Delete account?"
+    },
+    {
+      "name": "ui_195",
+      "value": "This cannot be undone."
+    },
+    {
+      "name": "ui_196",
+      "value": "Import Google Authenticator accounts"
+    },
+    {
+      "name": "ui_197",
+      "value": "Add new accounts"
+    },
+    {
+      "name": "pin_required",
+      "value": "Account recognized. Enter a {0}-character PIN."
+    },
+    {
+      "name": "reading_format",
+      "value": "Reading {0} backup…"
+    },
+    {
+      "name": "import_result",
+      "value": "Imported {0} new accounts and merged {1} duplicates."
+    },
+    {
+      "name": "import_failures",
+      "value": " {0} records could not be imported: {1}"
+    },
+    {
+      "name": "failure_separator",
+      "value": "; "
+    },
+    {
+      "name": "file_empty",
+      "value": "The selected {0} is empty or too large."
+    },
+    {
+      "name": "file_incomplete",
+      "value": "The selected {0} could not be read completely."
+    },
+    {
+      "name": "file_read_error",
+      "value": "Unable to read the selected {0}: {1}"
+    },
+    {
+      "name": "file_write_error",
+      "value": "Unable to write the file: {0}"
+    },
+    {
+      "name": "icons_imported",
+      "value": "Imported {0} icons."
+    },
+    {
+      "name": "migration_imported",
+      "value": "Imported {0} accounts; duplicate secrets were skipped."
+    },
+    {
+      "name": "error_code",
+      "value": "{0} (error code: {1})"
+    },
+    {
+      "name": "delete_category",
+      "value": "Delete category {0}"
+    },
+    {
+      "name": "icon_count",
+      "value": "{0} icons"
+    },
+    {
+      "name": "import_title",
+      "value": "Import {0} backup"
+    },
+    {
+      "name": "restore_summary",
+      "value": "This will merge the backup into the current {0} accounts; matching secrets will be updated. The backup contains {1} accounts."
+    },
+    {
+      "name": "migration_summary",
+      "value": "The QR code contains {0} accounts; {1} are new. Duplicate secrets will be skipped."
+    },
+    {
+      "name": "uri_list_label",
+      "value": "URI list"
+    },
+    {
+      "name": "backup_file_label",
+      "value": "FUN Authenticator encrypted backup|.funbackup"
+    },
+    {
+      "name": "search_accessibility",
+      "value": "Search"
+    },
+    {
+      "name": "sort_accessibility",
+      "value": "Sort"
+    },
+    {
+      "name": "category_accessibility",
+      "value": "Select category"
+    },
+    {
+      "name": "menu_accessibility",
+      "value": "Menu"
+    },
+    {
+      "name": "account_menu_accessibility",
+      "value": "Account menu"
+    },
+    {
+      "name": "import_result_one_one",
+      "value": "Imported {0} new account and merged {1} duplicate."
+    },
+    {
+      "name": "import_result_one_other",
+      "value": "Imported {0} new account and merged {1} duplicates."
+    },
+    {
+      "name": "import_result_other_one",
+      "value": "Imported {0} new accounts and merged {1} duplicate."
+    },
+    {
+      "name": "import_result_other_other",
+      "value": "Imported {0} new accounts and merged {1} duplicates."
+    },
+    {
+      "name": "import_failures_one",
+      "value": " {0} record could not be imported: {1}"
+    },
+    {
+      "name": "import_failures_other",
+      "value": " {0} records could not be imported: {1}"
+    },
+    {
+      "name": "icons_imported_one",
+      "value": "Imported {0} icon."
+    },
+    {
+      "name": "icons_imported_other",
+      "value": "Imported {0} icons."
+    },
+    {
+      "name": "migration_imported_one",
+      "value": "Imported {0} account; duplicate secrets were skipped."
+    },
+    {
+      "name": "migration_imported_other",
+      "value": "Imported {0} accounts; duplicate secrets were skipped."
+    },
+    {
+      "name": "icon_count_one",
+      "value": "{0} icon"
+    },
+    {
+      "name": "icon_count_other",
+      "value": "{0} icons"
+    },
+    {
+      "name": "restore_summary_one_one",
+      "value": "This will merge the backup into the current {0} account; matching secrets will be updated. The backup contains {1} account."
+    },
+    {
+      "name": "restore_summary_one_other",
+      "value": "This will merge the backup into the current {0} account; matching secrets will be updated. The backup contains {1} accounts."
+    },
+    {
+      "name": "restore_summary_other_one",
+      "value": "This will merge the backup into the current {0} accounts; matching secrets will be updated. The backup contains {1} account."
+    },
+    {
+      "name": "restore_summary_other_other",
+      "value": "This will merge the backup into the current {0} accounts; matching secrets will be updated. The backup contains {1} accounts."
+    },
+    {
+      "name": "migration_summary_one_one",
+      "value": "The QR code contains {0} account; {1} is new. Duplicate secrets will be skipped."
+    },
+    {
+      "name": "migration_summary_one_other",
+      "value": "The QR code contains {0} account; {1} are new. Duplicate secrets will be skipped."
+    },
+    {
+      "name": "migration_summary_other_one",
+      "value": "The QR code contains {0} accounts; {1} is new. Duplicate secrets will be skipped."
+    },
+    {
+      "name": "migration_summary_other_other",
+      "value": "The QR code contains {0} accounts; {1} are new. Duplicate secrets will be skipped."
     }
   ]
 }

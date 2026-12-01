@@ -289,7 +289,7 @@ export function authenticatorUri(record: AuthenticatorRecord): string {
 
 export function exportOtpUriList(records: Array<AuthenticatorRecord>): string {
   if (records.length === 0) {
-    throw new Error('没有账号可导出。');
+    throw new Error('There are no accounts to export.');
   }
   const lines: Array<string> = [];
   for (let index = 0; index < records.length; index++) {
@@ -310,7 +310,7 @@ export function exportOtpUriList(records: Array<AuthenticatorRecord>): string {
         (parsed.algorithm !== record.algorithm || parsed.digits !== record.digits)) ||
       (record.type === 'TOTP' && parsed.period !== record.period) ||
       (record.type === 'HOTP' && parsed.counter !== record.counter)) {
-      throw new Error(`第 ${index + 1} 个账号无法完整表示为 URL，请使用 FUN 加密备份。`);
+      throw new Error(`Account ${index + 1} cannot be fully represented as a URL; use a FUN encrypted backup.`);
     }
     lines.push(uri);
   }
