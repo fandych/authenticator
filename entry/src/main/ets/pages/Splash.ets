@@ -19,9 +19,9 @@ struct Splash {
   }
 
   pageTransition() {
-    PageTransitionEnter({ curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionEnter({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
       .opacity(0)
-    PageTransitionExit({ curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionExit({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
       .opacity(0)
   }
 
