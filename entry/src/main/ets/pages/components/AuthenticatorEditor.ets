@@ -23,9 +23,9 @@ export function editorContent(page: IndexPageContext) {
             .width('100%')
             .height(56)
             .fontSize(16)
-            .backgroundColor('transparent')
+            .backgroundColor(IndexStateHelpers.surfaceColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
-            .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+            .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showTypeOptions = !page.showTypeOptions));
           if (page.showTypeOptions) {
             Scroll() {
@@ -35,6 +35,7 @@ export function editorContent(page: IndexPageContext) {
                     .fontSize(13)
                     .backgroundColor(page.editor.type === type ? IndexStateHelpers.accentSoftColor(page) : IndexStateHelpers.surfaceColor(page))
                     .fontColor(page.editor.type === type ? IndexStateHelpers.onAccentSoftColor(page) : IndexStateHelpers.primaryTextColor(page))
+                    .borderRadius(12)
                     .onClick(() => {
                       const digits = type === page.editor.type ? page.editor.digits :
                         type === 'TOTP' || type === 'HOTP' ? 6 : type === 'Steam' ? 5 : type === 'Yandex' ? 8 : 6;
@@ -46,30 +47,31 @@ export function editorContent(page: IndexPageContext) {
               }
             }
             .scrollable(ScrollDirection.Horizontal)
-            .scrollBar(BarState.Off);
+            .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring);
           }
           TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_170'), text: page.editor.issuer })
             .height(56)
             .fontSize(16)
             .fontColor(IndexStateHelpers.primaryTextColor(page))
-            .backgroundColor('transparent')
-            .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
             .padding({ left: 16, right: 16 })
             .onChange((value: string) => AuthenticatorActions.setEditor(page, { issuer: value }));
           TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_171'), text: page.editor.username })
             .height(56)
             .fontSize(16)
             .fontColor(IndexStateHelpers.primaryTextColor(page))
-            .backgroundColor('transparent')
-            .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
             .padding({ left: 16, right: 16 })
             .onChange((value: string) => AuthenticatorActions.setEditor(page, { username: value }));
           TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_172'), text: page.editor.secret })
             .height(56)
             .fontSize(16)
             .fontColor(IndexStateHelpers.primaryTextColor(page))
-            .backgroundColor('transparent')
-            .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
             .padding({ left: 16, right: 16 })
             .onChange((value: string) => AuthenticatorActions.setEditor(page, { secret: value }));
           if (page.editor.type === 'mOTP' || page.editor.type === 'Yandex') {
@@ -77,8 +79,8 @@ export function editorContent(page: IndexPageContext) {
               .height(56)
               .fontSize(16)
               .fontColor(IndexStateHelpers.primaryTextColor(page))
-              .backgroundColor('transparent')
-              .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+              .backgroundColor(IndexStateHelpers.surfaceColor(page))
+              .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
               .padding({ left: 16, right: 16 })
               .onChange((value: string) => AuthenticatorActions.setEditor(page, { pin: value }));
           }
@@ -86,16 +88,16 @@ export function editorContent(page: IndexPageContext) {
             .width('100%')
             .height(48)
             .fontSize(15)
-            .backgroundColor('transparent')
+            .backgroundColor(IndexStateHelpers.surfaceColor(page))
             .fontColor(IndexStateHelpers.primaryColor(page))
-            .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 24 })
+            .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showAdvancedOptions = !page.showAdvancedOptions));
           if (page.showAdvancedOptions) {
             TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_175'), text: page.editor.icon })
               .height(56)
               .fontSize(16)
-              .backgroundColor('transparent')
-              .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+              .backgroundColor(IndexStateHelpers.surfaceColor(page))
+              .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
               .padding({ left: 16, right: 16 })
               .transition(IndexStateHelpers.fadeTransition(page))
               .onChange((value: string) => AuthenticatorActions.setEditor(page, { icon: value }));
@@ -118,8 +120,8 @@ export function editorContent(page: IndexPageContext) {
                 TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_177'), text: page.digitsText })
                   .layoutWeight(1)
                   .height(56)
-                  .backgroundColor('transparent')
-                  .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+                  .backgroundColor(IndexStateHelpers.surfaceColor(page))
+                  .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
                   .padding({ left: 16, right: 16 })
                   .onChange((value: string) => {
                     page.digitsText = value;
@@ -129,8 +131,8 @@ export function editorContent(page: IndexPageContext) {
                   TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_178'), text: page.periodText })
                     .layoutWeight(1)
                     .height(56)
-                    .backgroundColor('transparent')
-                    .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+                    .backgroundColor(IndexStateHelpers.surfaceColor(page))
+                    .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
                     .padding({ left: 16, right: 16 })
                     .onChange((value: string) => {
                       page.periodText = value;
@@ -143,8 +145,8 @@ export function editorContent(page: IndexPageContext) {
             if (page.editor.type === 'HOTP') {
               TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_179'), text: page.counterText })
                 .height(56)
-                .backgroundColor('transparent')
-                .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+                .backgroundColor(IndexStateHelpers.surfaceColor(page))
+                .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
                 .padding({ left: 16, right: 16 })
                 .transition(IndexStateHelpers.fadeTransition(page))
                 .onChange((value: string) => {
@@ -161,17 +163,20 @@ export function editorContent(page: IndexPageContext) {
                 Button(IndexStateHelpers.tr(page, 'ui_002'))
                   .backgroundColor(page.editor.categoryId.length === 0 ? IndexStateHelpers.accentSoftColor(page) : IndexStateHelpers.surfaceColor(page))
                   .fontColor(page.editor.categoryId.length === 0 ? IndexStateHelpers.onAccentSoftColor(page) : IndexStateHelpers.primaryTextColor(page))
+                  .borderRadius(12)
                   .onClick(() => AuthenticatorActions.setEditor(page, { categoryId: '' }));
                 ForEach(page.vault.categories, (category: AuthenticatorCategory) => {
                   Button(category.name)
                     .backgroundColor(page.editor.categoryId === category.id ? IndexStateHelpers.accentSoftColor(page) : IndexStateHelpers.surfaceColor(page))
                     .fontColor(page.editor.categoryId === category.id ? IndexStateHelpers.onAccentSoftColor(page) : IndexStateHelpers.primaryTextColor(page))
+                    .borderRadius(12)
                     .onClick(() => AuthenticatorActions.setEditor(page, { categoryId: category.id }));
                 }, (category: AuthenticatorCategory) => category.id);
               }
             }
             .scrollable(ScrollDirection.Horizontal)
             .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring)
             .transition(IndexStateHelpers.fadeTransition(page));
           }
         }
@@ -182,7 +187,8 @@ export function editorContent(page: IndexPageContext) {
         .padding({ left: 16, right: 16, bottom: 20 });
       }
       .layoutWeight(1)
-      .scrollBar(BarState.Auto);
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring);
 
       Row({ space: 12 }) {
         Blank();
@@ -196,7 +202,7 @@ export function editorContent(page: IndexPageContext) {
           .fontSize(16)
           .backgroundColor(IndexStateHelpers.primaryColor(page))
           .fontColor('#FFFFFF')
-          .borderRadius(8)
+          .borderRadius(14)
           .padding({ left: 28, right: 28 })
           .onClick(() => AuthenticatorActions.saveAuthenticator(page));
       }

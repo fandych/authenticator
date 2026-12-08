@@ -10,6 +10,59 @@ const ICON_PACKS_KEY = 'iconPacks';
 
 export type AuthenticatorViewMode = 'default' | 'compact' | 'tile';
 export type AuthenticatorSortMode = 'az' | 'za' | 'mostCopied' | 'leastCopied' | 'custom';
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type AuthenticatorCardSize = 'large' | 'medium' | 'small';
+export type AuthenticatorCardLayout = 'layout1' | 'layout2' | 'layout3';
+
+export const DEFAULT_CARD_SIZE: AuthenticatorCardSize = 'medium';
+export const DEFAULT_CARD_LAYOUT: AuthenticatorCardLayout = 'layout1';
+
+export function resolveCardSize(value: string | number | boolean | undefined): AuthenticatorCardSize {
+  if (value === undefined) {
+    return DEFAULT_CARD_SIZE;
+  }
+  if (value === 'large' || value === 'medium' || value === 'small') {
+    return value;
+  }
+  throw new Error('Stored application preferences are invalid.');
+}
+
+export function resolveCardLayout(value: string | number | boolean | undefined): AuthenticatorCardLayout {
+  if (value === undefined) {
+    return DEFAULT_CARD_LAYOUT;
+  }
+  if (value === 'layout1' || value === 'layout2' || value === 'layout3') {
+    return value;
+  }
+  throw new Error('Stored application preferences are invalid.');
+}
+
+export function parseThemeMode(value: preferences.ValueType): ThemeMode {
+  if (value === 'system' || value === 'light' || value === 'dark') {
+    return value;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 'dark' : 'light';
+  }
+  throw new Error('Stored appearance setting has an invalid format.');
+}
+
+export function resolveThemeMode(value: preferences.ValueType | undefined,
+  legacy: preferences.ValueType | undefined): ThemeMode {
+  if (value !== undefined) {
+    if (typeof value !== 'string') {
+      throw new Error('Stored appearance setting has an invalid format.');
+    }
+    return parseThemeMode(value);
+  }
+  if (legacy !== undefined) {
+    if (typeof legacy !== 'boolean') {
+      throw new Error('Stored appearance setting has an invalid format.');
+    }
+    return parseThemeMode(legacy);
+  }
+  return 'system';
+}
 
 export interface AppPreferences {
   viewMode: AuthenticatorViewMode;
@@ -18,6 +71,8 @@ export interface AppPreferences {
   showUsernames: boolean;
   tapToCopy: boolean;
   lockOrdering: boolean;
+  cardSize: AuthenticatorCardSize;
+  cardLayout: AuthenticatorCardLayout;
 }
 
 const DEFAULT_APP_PREFERENCES: AppPreferences = {
@@ -26,7 +81,9 @@ const DEFAULT_APP_PREFERENCES: AppPreferences = {
   codeGroupSize: 3,
   showUsernames: true,
   tapToCopy: true,
-  lockOrdering: false
+  lockOrdering: false,
+  cardSize: DEFAULT_CARD_SIZE,
+  cardLayout: DEFAULT_CARD_LAYOUT
 };
 
 export class VaultStore {
@@ -85,16 +142,22 @@ export class VaultStore {
     return validated;
   }
 
-  async loadDarkMode(): Promise<boolean> {
-    const value = await this.read('darkMode', false);
-    if (typeof value !== 'boolean') {
-      throw new Error('Stored appearance setting has an invalid format.');
+  async loadThemeMode(): Promise<ThemeMode> {
+    let hasTheme: boolean;
+    let hasLegacy: boolean;
+    try {
+      hasTheme = await this.preferencesStore.has('themeMode');
+      hasLegacy = await this.preferencesStore.has('darkMode');
+    } catch (error) {
+      throw new Error(`Unable to read local data (appearance): ${error}`);
     }
-    return value;
+    const value = hasTheme ? await this.read('themeMode', '') : undefined;
+    const legacy = !hasTheme && hasLegacy ? await this.read('darkMode', false) : undefined;
+    return resolveThemeMode(value, legacy);
   }
 
-  async saveDarkMode(enabled: boolean): Promise<void> {
-    await this.write('darkMode', enabled);
+  async saveThemeMode(mode: ThemeMode): Promise<void> {
+    await this.write('themeMode', mode);
   }
 
   async loadAppPreferences(): Promise<AppPreferences> {
@@ -109,7 +172,9 @@ export class VaultStore {
         codeGroupSize: DEFAULT_APP_PREFERENCES.codeGroupSize,
         showUsernames: DEFAULT_APP_PREFERENCES.showUsernames,
         tapToCopy: DEFAULT_APP_PREFERENCES.tapToCopy,
-        lockOrdering: DEFAULT_APP_PREFERENCES.lockOrdering
+        lockOrdering: DEFAULT_APP_PREFERENCES.lockOrdering,
+        cardSize: DEFAULT_APP_PREFERENCES.cardSize,
+        cardLayout: DEFAULT_APP_PREFERENCES.cardLayout
       };
     }
 
@@ -133,7 +198,9 @@ export class VaultStore {
       typeof lockOrdering !== 'boolean') {
       throw new Error('Stored application preferences are invalid.');
     }
-    return { viewMode, sortMode, codeGroupSize, showUsernames, tapToCopy, lockOrdering };
+    const cardSize = resolveCardSize(value['cardSize']);
+    const cardLayout = resolveCardLayout(value['cardLayout']);
+    return { viewMode, sortMode, codeGroupSize, showUsernames, tapToCopy, lockOrdering, cardSize, cardLayout };
   }
 
   async saveAppPreferences(value: AppPreferences): Promise<void> {
@@ -143,7 +210,9 @@ export class VaultStore {
       (value.codeGroupSize !== 0 && value.codeGroupSize !== 2 && value.codeGroupSize !== 3 &&
         value.codeGroupSize !== 4 && value.codeGroupSize !== -2 && value.codeGroupSize !== -3) ||
       typeof value.showUsernames !== 'boolean' || typeof value.tapToCopy !== 'boolean' ||
-      typeof value.lockOrdering !== 'boolean') {
+      typeof value.lockOrdering !== 'boolean' ||
+      (value.cardSize !== 'large' && value.cardSize !== 'medium' && value.cardSize !== 'small') ||
+      (value.cardLayout !== 'layout1' && value.cardLayout !== 'layout2' && value.cardLayout !== 'layout3')) {
       throw new Error('Application preferences contain an unsupported value.');
     }
     await this.write(APP_PREFERENCES_KEY, JSON.stringify(value));

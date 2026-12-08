@@ -20,7 +20,6 @@ export async function openSourceRepository(page: IndexPageContext): Promise<void
 
 export function requestDelete(page: IndexPageContext, item: AuthenticatorRecord): void {
     page.pendingDeleteId = item.id;
-    IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
     IndexStateHelpers.animateUiTransition(page, () => page.showDeleteDialog = true);
   }
 

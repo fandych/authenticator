@@ -1,6 +1,7 @@
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { describe, it, expect } from '@ohos/hypium';
-import { decryptAuthPro, encryptAuthPro, encryptLegacyAuthPro } from '../../../main/ets/model/backup';
+import { decryptAuthPro, decryptFunBackup, encryptAuthPro, encryptLegacyAuthPro } from '../../../main/ets/model/backup';
+import { concatBytes, deriveStrongBackupKey, encryptGcm, secureRandomBytes } from '../../../main/ets/model/backupCrypto';
 import { parseGoogleMigrationUri } from '../../../main/ets/model/migration';
 import { AuthenticatorCategory, AuthenticatorRecord, AuthenticatorType, authenticatorUri, computeMotp, computeOtp, createAuthenticator, CustomIcon, emptyVault, mergeVaults, parseOtpUri, utf8Bytes } from '../../../main/ets/model/otp';
 import { parseStratumIconPack } from '../../../main/ets/model/iconpack';
@@ -103,6 +104,43 @@ export function registerBackupTests(): void {
       const backup: LargeBackupDocument = { Authenticators: authenticators };
       const restored = await decryptAuthPro(utf8Bytes(JSON.stringify(backup)), '');
       expect(restored.authenticators.length).assertEqual(1000);
+    });
+
+    it('validates FUN backups on both sides of the background parsing threshold', 0, async () => {
+      const password = 'synthetic-test-password';
+      const salt = secureRandomBytes(16);
+      const key = await deriveStrongBackupKey(password, salt);
+      const valid = '{"format":"fun-authenticator-backup","version":1,"data":{"Authenticators":[]}}';
+      const invalid = '{"format":"fun-authenticator-backup","version":2,"data":{"Authenticators":[]}}';
+      try {
+        for (const size of [65535, 65536]) {
+          for (const document of [valid, invalid]) {
+            const cleartext = utf8Bytes(document + ' '.repeat(size - document.length));
+            const iv = secureRandomBytes(12);
+            try {
+              const encrypted = await encryptGcm(key, iv, cleartext);
+              const backup = concatBytes(utf8Bytes('FUNAUTHENTICATOR'), salt, iv, encrypted);
+              if (document === valid) {
+                const restored = await decryptFunBackup(backup, password);
+                expect(restored.authenticators.length).assertEqual(0);
+              } else {
+                let rejected = false;
+                try {
+                  await decryptFunBackup(backup, password);
+                } catch (error) {
+                  const expected = size < 65536 ? 'unsupported format or version' : 'could not be parsed';
+                  rejected = String(error).includes(expected);
+                }
+                expect(rejected).assertTrue();
+              }
+            } finally {
+              cleartext.fill(0);
+            }
+          }
+        }
+      } finally {
+        key.fill(0);
+      }
     });
 
     it('parses Stratum icon-pack protobuf entries', 0, () => {

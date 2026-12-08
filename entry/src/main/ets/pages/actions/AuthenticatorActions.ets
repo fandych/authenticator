@@ -1,7 +1,8 @@
 import { pasteboard } from '@kit.BasicServicesKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
-import { AuthenticatorCategory, AuthenticatorPatch, AuthenticatorRecord, AuthenticatorType, categoryIdForName, computeOtp, copyAuthenticator, copyVault, createAuthenticator, parseOtpUri, patchAuthenticator, validateAuthenticator } from '../../model/otp';
+import { AuthenticatorCategory, AuthenticatorPatch, AuthenticatorRecord, AuthenticatorType, categoryIdForName, computeOtp, copyAuthenticator, copyVault, createAuthenticator, parseOtpUri, patchAuthenticator, rankCategories, reorderCategories, validateAuthenticator, VaultData } from '../../model/otp';
 import { parseGoogleMigrationUri } from '../../model/migration';
+import { ThemeMode } from '../../model/store';
 import * as IndexStateHelpers from '../shared/IndexStateHelpers';
 import * as AuthenticatorPresentation from '../components/AuthenticatorDisplay';
 import * as AccountActions from './AccountActions';
@@ -105,7 +106,6 @@ export async function copyCode(page: IndexPageContext, item: AuthenticatorRecord
 
 export async function moveAuthenticator(page: IndexPageContext, item: AuthenticatorRecord, direction: number): Promise<void> {
     if (page.lockOrdering) {
-      IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
       IndexStateHelpers.showToast(page, IndexStateHelpers.tr(page, 'ui_006'));
       return;
     }
@@ -151,7 +151,8 @@ export async function createCategory(page: IndexPageContext): Promise<void> {
     try {
       const categories = page.vault.categories.slice();
       categories.push(category);
-      await IndexStateHelpers.saveVault(page, copyVault(page.vault, page.vault.authenticators, categories));
+      await IndexStateHelpers.saveVault(page,
+        copyVault(page.vault, page.vault.authenticators, rankCategories(categories)));
       page.categoryName = '';
       IndexStateHelpers.showToast(page, IndexStateHelpers.tr(page, 'ui_008'));
     } catch (error) {
@@ -159,8 +160,47 @@ export async function createCategory(page: IndexPageContext): Promise<void> {
     }
   }
 
+export function reorderCategory(page: IndexPageContext, fromIndex: number, toIndex: number): void {
+    const sourceCategories = page.vault.categories;
+    const categories = reorderCategories(sourceCategories, fromIndex, toIndex);
+    if (categories.every((category: AuthenticatorCategory, index: number) =>
+      category.id === sourceCategories[index]?.id)) {
+      return;
+    }
+
+    const previousVault = copyVault(page.vault, page.vault.authenticators, sourceCategories.slice());
+    sourceCategories.splice(0, sourceCategories.length);
+    for (const category of categories) {
+      sourceCategories.push(category);
+    }
+    const reorderedVault = copyVault(page.vault, page.vault.authenticators, rankCategories(sourceCategories));
+    page.vault = reorderedVault;
+    persistCategoryOrder(page, reorderedVault, previousVault);
+  }
+
+async function persistCategoryOrder(
+  page: IndexPageContext,
+  reorderedVault: VaultData,
+  previousVault: VaultData
+): Promise<void> {
+    try {
+      if (page.store === null) {
+        throw new Error('The local data store is not ready yet.');
+      }
+      const savedVault = await page.store.save(reorderedVault);
+      if (page.vault === reorderedVault) {
+        page.vault = savedVault;
+      }
+    } catch (error) {
+      if (page.vault === reorderedVault) {
+        page.vault = previousVault;
+      }
+      IndexStateHelpers.showToast(page, AccountActions.errorMessage(page, error));
+    }
+  }
+
 export async function removeCategory(page: IndexPageContext, categoryId: string): Promise<void> {
-    const categories = page.vault.categories.filter((item) => item.id !== categoryId);
+    const categories = rankCategories(page.vault.categories.filter((item) => item.id !== categoryId));
     const authenticators: Array<AuthenticatorRecord> = [];
     for (const item of page.vault.authenticators) {
       const copy = copyAuthenticator(item);
@@ -180,14 +220,13 @@ export async function removeCategory(page: IndexPageContext, categoryId: string)
     }
   }
 
-export async function toggleTheme(page: IndexPageContext): Promise<void> {
-    const next = !page.darkMode;
+export async function setTheme(page: IndexPageContext, mode: ThemeMode): Promise<void> {
     try {
       if (page.store === null) {
         throw new Error('The local data store is not ready yet.');
       }
-      await page.store.saveDarkMode(next);
-      page.darkMode = next;
+      await page.store.saveThemeMode(mode);
+      IndexStateHelpers.applyTheme(page, mode);
     } catch (error) {
       IndexStateHelpers.showToast(page, AccountActions.errorMessage(page, error));
     }

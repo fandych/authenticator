@@ -7,10 +7,8 @@ import { type IndexPageContext } from '../shared/IndexTypes';
 export function openQrCode(page: IndexPageContext, item: AuthenticatorRecord): void {
     try {
       page.qrUri = authenticatorUri(item);
-      IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
       IndexStateHelpers.animateUiTransition(page, () => page.showQrCodeDialog = true);
     } catch (error) {
-      IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
       IndexStateHelpers.showToast(page, AccountActions.errorMessage(page, error));
     }
   }

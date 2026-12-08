@@ -1,10 +1,13 @@
 import { AuthenticatorCategory, AuthenticatorRecord } from '../../model/otp';
 import { sheetHandle as buildSheetHandle } from './HomeScreen';
 import { generalSettingsContent as buildGeneralSettingsContent } from './GeneralSettings';
+import { themeSettingsContent as buildThemeSettingsContent } from './SelectionSettings';
+import { codeGroupSettingsContent as buildCodeGroupSettingsContent } from './SelectionSettings';
+import { cardStyleSettingsContent as buildCardStyleSettingsContent } from './SelectionSettings';
 import { aboutSettingsContent as buildAboutSettingsContent } from './SettingsSections';
 import { categoriesSettingsContent as buildCategoriesSettingsContent } from './SettingsSections';
-import { backupSettingsContent as buildBackupSettingsContent } from './SettingsSections';
-import { iconPacksContent as buildIconPacksContent } from './SettingsSections';
+import { backupSettingsContent as buildBackupSettingsContent } from './DataSettings';
+import { iconPacksContent as buildIconPacksContent } from './DataSettings';
 import { uiIcon } from './UiIcon';
 import * as IndexStateHelpers from '../shared/IndexStateHelpers';
 import * as AuthenticatorPresentation from './AuthenticatorDisplay';
@@ -43,8 +46,8 @@ export function categoryAssignmentSheet(page: IndexPageContext) {
                 .layoutWeight(1)
                 .height(48)
                 .fontSize(16)
-                .backgroundColor('transparent')
-                .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 8 })
+                .backgroundColor(IndexStateHelpers.surfaceColor(page))
+                .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
                 .padding({ left: 12, right: 12 })
                 .onChange((value: string) => page.assignmentCategoryName = value);
               Button(IndexStateHelpers.tr(page, 'ui_084'))
@@ -52,7 +55,7 @@ export function categoryAssignmentSheet(page: IndexPageContext) {
                 .fontSize(14)
                 .backgroundColor(IndexStateHelpers.primaryColor(page))
                 .fontColor('#FFFFFF')
-                .borderRadius(8)
+                .borderRadius(14)
                 .onClick(() => AuthenticatorPresentation.createCategoryForAssignment(page, item));
             }
             .width('100%')
@@ -70,6 +73,9 @@ export function categoryAssignmentSheet(page: IndexPageContext) {
                 }
                 .width('100%')
                 .height(52)
+                .padding({ left: 16, right: 16 })
+                .backgroundColor(item.categoryId.length === 0 ? IndexStateHelpers.accentSoftColor(page) : 'transparent')
+                .borderRadius(12)
                 .onClick(() => AuthenticatorPresentation.assignCategory(page, item, ''));
                 ForEach(page.vault.categories, (category: AuthenticatorCategory) => {
                   Row() {
@@ -83,26 +89,33 @@ export function categoryAssignmentSheet(page: IndexPageContext) {
                   }
                   .width('100%')
                   .height(52)
+                  .padding({ left: 16, right: 16 })
+                  .backgroundColor(item.categoryId === category.id ? IndexStateHelpers.accentSoftColor(page) : 'transparent')
+                  .borderRadius(12)
                   .onClick(() => AuthenticatorPresentation.assignCategory(page, item, category.id));
                 }, (category: AuthenticatorCategory) => category.id);
               }
               .width('100%')
               .alignItems(HorizontalAlign.Start)
-              .justifyContent(FlexAlign.Start);
+              .justifyContent(FlexAlign.Start)
+              .padding(8)
+              .backgroundColor(IndexStateHelpers.surfaceColor(page))
+              .borderRadius(16);
             }
             .layoutWeight(1)
             .width('100%')
             .scrollBar(BarState.Auto)
             .scrollable(ScrollDirection.Vertical)
             .initialOffset({ xOffset: 0, yOffset: 0 })
+            .edgeEffect(EdgeEffect.Spring)
             .align(Alignment.TopStart);
           }, (item: AuthenticatorRecord) => item.id);
       }
       .width('100%')
       .height('62%')
       .padding({ left: 20, right: 20, bottom: 16 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -113,32 +126,7 @@ export function categoryAssignmentSheet(page: IndexPageContext) {
 @Builder
 export function settingsContent(page: IndexPageContext) {
     Column() {
-      Row({ space: 16 }) {
-        Button() {
-          uiIcon('mdi-arrow-left.svg', 24, () => IndexStateHelpers.primaryTextColor(page));
-        }
-          .width(48)
-          .height(48)
-          .padding(0)
-          .backgroundColor('transparent')
-          .accessibilityText(IndexStateHelpers.tr(page, 'ui_103'))
-          .onClick(() => {
-            if (page.settingsPage === 'main') {
-              IndexStateHelpers.animateUiTransition(page, () => page.showSettings = false);
-            } else {
-              IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'main');
-            }
-          });
-        Text(page.settingsPage === 'categories' ? IndexStateHelpers.tr(page, 'ui_081') : page.settingsPage === 'backup' ? IndexStateHelpers.tr(page, 'ui_080') :
-          page.settingsPage === 'icons' ? IndexStateHelpers.tr(page, 'ui_034') :
-            page.settingsPage === 'about' ? IndexStateHelpers.tr(page, 'about_title') : IndexStateHelpers.tr(page, 'ui_082'))
-          .fontSize(22)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page));
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: 16, right: 16 });
+      Blank().height(48);
       if (page.settingsPage === 'categories') {
         buildCategoriesSettingsContent(page);
       } else if (page.settingsPage === 'backup') {
@@ -147,6 +135,12 @@ export function settingsContent(page: IndexPageContext) {
         buildIconPacksContent(page);
       } else if (page.settingsPage === 'about') {
         buildAboutSettingsContent(page);
+      } else if (page.settingsPage === 'theme') {
+        buildThemeSettingsContent(page);
+      } else if (page.settingsPage === 'code-group') {
+        buildCodeGroupSettingsContent(page);
+      } else if (page.settingsPage === 'card-style') {
+        buildCardStyleSettingsContent(page);
       } else {
         buildGeneralSettingsContent(page);
       }

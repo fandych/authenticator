@@ -1,10 +1,10 @@
 import { AuthenticatorCategory, AuthenticatorRecord, AuthenticatorPatch, AuthenticatorType, CustomIcon, OtpAlgorithm, ParsedOtpUri, VaultData } from './otpTypes';
-import { categoryIdForName, copyAuthenticator, copyVault, mergeVaults, patchAuthenticator } from './otpVault';
+import { categoryIdForName, copyAuthenticator, copyVault, mergeVaults, patchAuthenticator, rankCategories, reorderCategories } from './otpVault';
 import { computeMotp, computeOtp, normaliseSecret, toBase32Bytes } from './otpCode';
 import { utf8Bytes } from './otpTypes';
 
 export { AuthenticatorCategory, AuthenticatorRecord, AuthenticatorPatch, AuthenticatorType, CustomIcon, OtpAlgorithm, ParsedOtpUri, VaultData } from './otpTypes';
-export { categoryIdForName, copyAuthenticator, copyVault, mergeVaults, patchAuthenticator } from './otpVault';
+export { categoryIdForName, copyAuthenticator, copyVault, mergeVaults, patchAuthenticator, rankCategories, reorderCategories } from './otpVault';
 export { computeMotp, computeOtp, normaliseSecret, toBase32Bytes } from './otpCode';
 export { utf8Bytes } from './otpTypes';
 

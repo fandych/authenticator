@@ -1,22 +1,28 @@
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { curves } from '@kit.ArkUI';
+import {
+  HdsNavigation,
+  HdsNavigationTitleMode,
+  HdsTabs,
+  HdsTabsController,
+  hdsMaterial
+} from '@kit.UIDesignKit';
 import { resourceManager } from '@kit.LocalizationKit';
 import { AuthenticatorRecord, createAuthenticator, emptyVault, VaultData } from '../model/otp';
-import { AuthenticatorSortMode, AuthenticatorViewMode, VaultStore } from '../model/store';
+import { AuthenticatorCardLayout, AuthenticatorCardSize, AuthenticatorSortMode, AuthenticatorViewMode, DEFAULT_CARD_LAYOUT, DEFAULT_CARD_SIZE, ThemeMode, VaultStore } from '../model/store';
 import { IconPack } from '../model/iconpack';
 import { ExternalImportFormat } from '../model/imports';
 import bundleManager from '@ohos.bundle.bundleManager';
 import util from '@ohos.util';
 import * as IndexStateHelpers from './shared/IndexStateHelpers';
-import { header as buildHeader } from './components/AuthenticatorDisplay';
+import { titleBarOptions } from './shared/IndexNavigation';
+import { searchBar as buildSearchBar } from './components/AuthenticatorDisplay';
+import { authenticatorCard as buildAuthenticatorCard } from './components/AuthenticatorCard';
 import { homeContent as buildHomeContent } from './components/HomeScreen';
-import { bottomBar as buildBottomBar } from './components/HomeScreen';
-import { mainMenuSheet as buildMainMenuSheet } from './components/HomeScreen';
-import { categoryMenuSheet as buildCategoryMenuSheet } from './components/NavigationSheets';
+import { authenticatorSwipeActions as buildAuthenticatorSwipeActions } from './components/HomeScreen';
 import { addMenuSheet as buildAddMenuSheet } from './components/NavigationSheets';
 import { importMenuSheet as buildImportMenuSheet } from './components/NavigationSheets';
 import { sortMenu as buildSortMenu } from './components/AccountMenus';
-import { accountMenuSheet as buildAccountMenuSheet } from './components/AccountMenus';
 import { reorderSheet as buildReorderSheet } from './components/AccountMenus';
 import { categoryAssignmentSheet as buildCategoryAssignmentSheet } from './components/SettingsContent';
 import { settingsContent as buildSettingsContent } from './components/SettingsContent';
@@ -25,7 +31,7 @@ import { urlExportWarningDialog as buildUrlExportWarningDialog } from './compone
 import { qrCopyWarningDialog as buildQrCopyWarningDialog } from './components/QrDialogs';
 import { iconPickerSheet as buildIconPickerSheet } from './components/IconPicker';
 import { iconPackDeleteDialog as buildIconPackDeleteDialog } from './components/IconPicker';
-import { guideSheet as buildGuideSheet } from './components/Guide';
+import { guideContent as buildGuideContent } from './components/Guide';
 import { editorContent as buildEditorContent } from './components/AuthenticatorEditor';
 import { uriEditorSheet as buildUriEditorSheet } from './components/AuthenticatorDialogs';
 import { passwordDialog as buildPasswordDialog } from './components/AuthenticatorDialogs';
@@ -33,6 +39,7 @@ import { restoreDialog as buildRestoreDialog } from './components/AuthenticatorD
 import { deleteDialog as buildDeleteDialog } from './components/AuthenticatorDialogs';
 import { migrationDialog as buildMigrationDialog } from './components/AuthenticatorDialogs';
 import * as AccountActions from './actions/AccountActions';
+import * as AccountIconActions from './actions/AccountIconActions';
 import * as BackupActions from './actions/BackupActions';
 import * as QrCodeActions from './actions/QrCodeActions';
 
@@ -40,20 +47,20 @@ import * as QrCodeActions from './actions/QrCodeActions';
 @Component
 struct Index {
   @StorageLink('localeRevision') localeRevision: number = 0;
+  @StorageLink('effectiveColorMode') @Watch('onColorModeChange') effectiveColorMode: number = -1;
   @State vault: VaultData = emptyVault();
   @State darkMode: boolean = false;
+  @State themeMode: ThemeMode = 'system';
   @State nowSeconds: number = Math.floor(Date.now() / 1000);
-  @State searchVisible: boolean = false;
   @State searchText: string = '';
   @State selectedCategoryId: string = '';
-  @State showSettings: boolean = false;
-  @State showCategoryMenu: boolean = false;
-  @State showMainMenu: boolean = false;
+  @State selectedTabIndex: number = 0;
   @State showAddMenu: boolean = false;
   @State showSortMenu: boolean = false;
   @State showImportMenu: boolean = false;
   @State showGuide: boolean = false;
-  @State accountMenuId: string = '';
+  @State guideExpandedQuestion: string = '';
+  @State homeScrollOffset: number = 0;
   @State reorderId: string = '';
   @State categoryAssignmentId: string = '';
   @State showAdvancedOptions: boolean = false;
@@ -66,6 +73,8 @@ struct Index {
   @State showUsernames: boolean = true;
   @State tapToCopy: boolean = true;
   @State lockOrdering: boolean = false;
+  @State cardSize: AuthenticatorCardSize = DEFAULT_CARD_SIZE;
+  @State cardLayout: AuthenticatorCardLayout = DEFAULT_CARD_LAYOUT;
   @State showEditor: boolean = false;
   @State showUriEditor: boolean = false;
   @State showPasswordDialog: boolean = false;
@@ -94,6 +103,9 @@ struct Index {
   @State iconPickerAuthenticatorId: string = '';
   @State selectedIconPackName: string = '';
   @State iconSearchText: string = '';
+  @State iconPickerVisibleCount: number = 0;
+  @State isIconPickerLoading: boolean = false;
+  @State iconPickerLoadToken: number = 0;
   @State pendingIconPackDeleteName: string = '';
   @State pendingExternalImportFormat: ExternalImportFormat = 'uri-list';
   @State pendingExternalImportUri: string = '';
@@ -106,10 +118,24 @@ struct Index {
   store: VaultStore | null = null;
   context: common.UIAbilityContext | null = null;
   timerId: number = -1;
+  readonly tabsController: HdsTabsController = new HdsTabsController();
+  readonly homeScroller: ListScroller = new ListScroller();
   readonly base64Helper: util.Base64Helper = new util.Base64Helper();
   readonly iconSourceCache: Map<string, string> = new Map<string, string>();
   translatedResources: resourceManager.ResourceManager | null = null;
   translatedLanguage: string = '';
+
+  @Builder
+  authenticatorListItem(item: AuthenticatorRecord) {
+    ForEach([`${this.cardSize}:${this.cardLayout}`], (style: string) => {
+      buildAuthenticatorCard(this, item);
+    }, (style: string) => style);
+  }
+
+  @Builder
+  authenticatorSwipeActions(item: AuthenticatorRecord) {
+    buildAuthenticatorSwipeActions(this, item);
+  }
 
   aboutToAppear(): void {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -124,6 +150,14 @@ struct Index {
       this.nowSeconds = Math.floor(Date.now() / 1000);
     }, 1000);
     IndexStateHelpers.initialize(this);
+  }
+
+  onColorModeChange(): void {
+    if (this.themeMode === 'system' &&
+      (this.effectiveColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ||
+        this.effectiveColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT)) {
+      this.darkMode = this.effectiveColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    }
   }
 
   aboutToDisappear(): void {
@@ -146,8 +180,7 @@ struct Index {
     } else if (this.showIconPackDeleteDialog) {
       IndexStateHelpers.animateUiTransition(this, () => this.showIconPackDeleteDialog = false);
     } else if (this.showIconPicker) {
-      IndexStateHelpers.animateUiTransition(this, () => this.showIconPicker = false);
-      this.iconPickerAuthenticatorId = '';
+      AccountIconActions.closeIconPicker(this);
     } else if (this.showMigrationDialog) {
       AccountActions.cancelMigration(this);
     } else if (this.showDeleteDialog) {
@@ -166,8 +199,6 @@ struct Index {
       IndexStateHelpers.animateUiTransition(this, () => this.categoryAssignmentId = '');
     } else if (this.reorderId.length > 0) {
       IndexStateHelpers.animateUiTransition(this, () => this.reorderId = '');
-    } else if (this.accountMenuId.length > 0) {
-      IndexStateHelpers.animateUiTransition(this, () => this.accountMenuId = '');
     } else if (this.showSortMenu) {
       IndexStateHelpers.animateUiTransition(this, () => this.showSortMenu = false);
     } else if (this.showGuide) {
@@ -176,18 +207,11 @@ struct Index {
       IndexStateHelpers.animateUiTransition(this, () => this.showImportMenu = false);
     } else if (this.showAddMenu) {
       IndexStateHelpers.animateUiTransition(this, () => this.showAddMenu = false);
-    } else if (this.showMainMenu) {
-      IndexStateHelpers.animateUiTransition(this, () => this.showMainMenu = false);
-    } else if (this.showCategoryMenu) {
-      IndexStateHelpers.animateUiTransition(this, () => this.showCategoryMenu = false);
-    } else if (this.showSettings) {
-      if (this.settingsPage === 'main') {
-        IndexStateHelpers.animateUiTransition(this, () => this.showSettings = false);
-      } else {
-        IndexStateHelpers.animateUiTransition(this, () => this.settingsPage = 'main');
-      }
-    } else if (this.searchVisible) {
-      IndexStateHelpers.animateUiTransition(this, () => this.searchVisible = false);
+    } else if (this.selectedTabIndex === 1 && this.settingsPage !== 'main') {
+      IndexStateHelpers.animateUiTransition(this, () => this.settingsPage = 'main');
+    } else if (this.selectedTabIndex === 1) {
+      this.tabsController.changeIndex(0);
+    } else if (this.searchText.length > 0) {
       this.searchText = '';
     } else {
       return false;
@@ -203,46 +227,89 @@ struct Index {
   }
 
   build() {
-    Stack() {
-      Column() {
-        if (this.showSettings) {
-          buildSettingsContent(this);
-        } else {
-          Column() {
-            buildHeader(this);
-            buildHomeContent(this);
-            buildBottomBar(this);
+    Stack({ alignContent: Alignment.Bottom }) {
+      HdsNavigation() {
+        Stack() {
+          HdsTabs({ controller: this.tabsController }) {
+            TabContent() {
+              Column() {
+                Blank().height(48);
+                if (this.vault.authenticators.length > 0) {
+                  buildSearchBar(this);
+                }
+                buildHomeContent(this);
+              }
+              .width('100%')
+              .height('100%')
+              .backgroundColor(IndexStateHelpers.pageColor(this));
+            }
+            .tabBar(BottomTabBarStyle.of($rawfile('home.svg'), IndexStateHelpers.tr(this, 'home_tab'))
+              .iconStyle({
+                selectedColor: IndexStateHelpers.primaryColor(this),
+                unselectedColor: IndexStateHelpers.secondaryTextColor(this)
+              }));
+            TabContent() {
+              if (this.settingsPage === 'main') {
+                buildSettingsContent(this);
+              }
+            }
+            .tabBar(BottomTabBarStyle.of($rawfile('mdi-cog-outline.svg'), IndexStateHelpers.tr(this, 'ui_082'))
+              .iconStyle({
+                selectedColor: IndexStateHelpers.primaryColor(this),
+                unselectedColor: IndexStateHelpers.secondaryTextColor(this)
+              }));
           }
-          .width('100%')
-          .height('100%')
-          .backgroundColor(IndexStateHelpers.pageColor(this))
-          .transition(IndexStateHelpers.fadeTransition(this));
+          .barOverlap(true)
+          .vertical(false)
+          .barPosition(BarPosition.End)
+          .barFloatingStyle({
+            barWidth: { smallWidth: 180, mediumWidth: 200, largeWidth: 220 },
+            barBottomMargin: 20,
+            systemMaterialEffect: {
+              materialType: hdsMaterial.MaterialType.IMMERSIVE,
+              materialLevel: hdsMaterial.MaterialLevel.GENTLE
+            }
+          })
+          .onChange((index: number) => {
+            if (index !== this.selectedTabIndex) {
+              this.showGuide = false;
+            }
+            this.selectedTabIndex = index;
+          })
+          .visibility(IndexStateHelpers.showBottomTabs(this.selectedTabIndex, this.settingsPage, this.showGuide) ?
+            Visibility.Visible : Visibility.Hidden);
+          if (this.showGuide) {
+            Column() {
+              Blank().height(48);
+              buildGuideContent(this);
+            }
+            .width('100%')
+            .height('100%')
+            .backgroundColor(IndexStateHelpers.pageColor(this));
+          } else if (this.selectedTabIndex === 1 && this.settingsPage !== 'main') {
+            buildSettingsContent(this);
+          }
         }
+        .width('100%')
+        .height('100%');
       }
+      .mode(NavigationMode.Stack)
+      .bindToScrollable(this.selectedTabIndex === 0 && !this.showGuide ? [this.homeScroller] : [])
+      .clip(false)
+      .titleBar(titleBarOptions(this))
+      .titleMode(HdsNavigationTitleMode.MINI)
+      .hideBackButton(!this.showGuide && (this.selectedTabIndex === 0 || this.settingsPage === 'main'))
       .width('100%')
       .height('100%')
       .backgroundColor(IndexStateHelpers.pageColor(this));
-
-      if (this.showCategoryMenu) {
-        buildCategoryMenuSheet(this);
-      }
-      if (this.showMainMenu) {
-        buildMainMenuSheet(this);
-      }
       if (this.showAddMenu) {
         buildAddMenuSheet(this);
       }
       if (this.showImportMenu) {
         buildImportMenuSheet(this);
       }
-      if (this.showGuide) {
-        buildGuideSheet(this);
-      }
       if (this.showSortMenu) {
         buildSortMenu(this);
-      }
-      if (this.accountMenuId.length > 0) {
-        buildAccountMenuSheet(this);
       }
       if (this.reorderId.length > 0) {
         buildReorderSheet(this);
@@ -310,6 +377,7 @@ struct Index {
       }
     }
     .width('100%')
-    .height('100%');
+    .height('100%')
+    .backgroundColor(IndexStateHelpers.pageColor(this));
   }
 }

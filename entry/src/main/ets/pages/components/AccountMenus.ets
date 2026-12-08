@@ -5,9 +5,6 @@ import { SortOption } from '../shared/IndexTypes';
 import * as IndexStateHelpers from '../shared/IndexStateHelpers';
 import * as AuthenticatorActions from '../actions/AuthenticatorActions';
 import * as AuthenticatorPresentation from './AuthenticatorDisplay';
-import * as AccountActions from '../actions/AccountActions';
-import * as AccountIconActions from '../actions/AccountIconActions';
-import * as QrCodeActions from '../actions/QrCodeActions';
 import { type IndexPageContext } from '../shared/IndexTypes';
 
 @Builder
@@ -52,11 +49,17 @@ export function sortMenu(page: IndexPageContext) {
             IndexStateHelpers.saveAppPreferences(page, page.viewMode, page.sortMode, page.codeGroupSize,
               page.showUsernames, page.tapToCopy, !page.lockOrdering);
           });
+          Button(IndexStateHelpers.tr(page, 'ui_142'))
+            .width('100%')
+            .height(40)
+            .backgroundColor('transparent')
+            .fontColor(IndexStateHelpers.primaryColor(page))
+            .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showSortMenu = false));
         }
         .width(226)
         .padding({ top: 4, bottom: 4 })
-        .backgroundColor(page.darkMode ? '#292D32' : '#E9EFF7')
-        .borderRadius(4)
+        .backgroundColor(IndexStateHelpers.surfaceColor(page))
+        .borderRadius(16)
         .shadow({ radius: 10, color: '#33000000', offsetX: 0, offsetY: 3 });
       }
       .width('100%')
@@ -69,110 +72,31 @@ export function sortMenu(page: IndexPageContext) {
   }
 
 @Builder
-export function accountMenuSheet(page: IndexPageContext) {
-    Column() {
-      Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = ''));
-      Column() {
-        buildSheetHandle(page);
-        Text(IndexStateHelpers.tr(page, 'ui_093'))
-          .width('100%')
-          .fontSize(24)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page))
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 12 });
-        ForEach(page.vault.authenticators.filter((item: AuthenticatorRecord) => item.id === page.accountMenuId),
-          (item: AuthenticatorRecord) => {
-            Row({ space: 20 }) {
-              uiIcon('mdi-pencil-outline.svg', 24, () => IndexStateHelpers.primaryColor(page));
-              Text(IndexStateHelpers.tr(page, 'ui_094')).fontSize(18).fontColor(IndexStateHelpers.primaryTextColor(page));
-            }
-            .width('100%')
-            .height(56)
-            .onClick(() => {
-              IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
-              AuthenticatorActions.openEditEditor(page, item);
-            });
-            Row({ space: 20 }) {
-              uiIcon('mdi-image-outline.svg', 24, () => IndexStateHelpers.iconPurpleColor(page));
-              Text(IndexStateHelpers.tr(page, 'ui_095')).fontSize(18).fontColor(IndexStateHelpers.primaryTextColor(page));
-            }
-            .width('100%')
-            .height(56)
-            .onClick(() => {
-              IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
-              AccountIconActions.openIconPicker(page, item);
-            });
-            Row({ space: 20 }) {
-              uiIcon('mdi-folder-outline.svg', 24, () => IndexStateHelpers.iconGoldColor(page));
-              Text(IndexStateHelpers.tr(page, 'ui_096')).fontSize(18).fontColor(IndexStateHelpers.primaryTextColor(page));
-            }
-            .width('100%')
-            .height(56)
-            .onClick(() => {
-              page.assignmentCategoryName = '';
-              IndexStateHelpers.animateUiTransition(page, () => page.categoryAssignmentId = item.id);
-              IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
-            });
-            Row({ space: 20 }) {
-              uiIcon('qr-code.svg', 24, () => IndexStateHelpers.iconCyanColor(page));
-              Text(IndexStateHelpers.tr(page, 'ui_097')).fontSize(18).fontColor(IndexStateHelpers.primaryTextColor(page));
-            }
-            .width('100%')
-            .height(56)
-            .onClick(() => {
-              IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
-              QrCodeActions.openQrCode(page, item);
-            });
-            if (page.sortMode === 'custom') {
-              Row({ space: 20 }) {
-                uiIcon('mdi-swap-vertical.svg', 24, () => IndexStateHelpers.iconTealColor(page));
-                Text(IndexStateHelpers.tr(page, 'ui_098')).fontSize(18).fontColor(IndexStateHelpers.primaryTextColor(page));
-              }
-              .width('100%')
-              .height(56)
-              .onClick(() => {
-                IndexStateHelpers.animateUiTransition(page, () => page.accountMenuId = '');
-                if (page.lockOrdering) {
-                  IndexStateHelpers.showToast(page, IndexStateHelpers.tr(page, 'ui_006'));
-                } else {
-                  IndexStateHelpers.animateUiTransition(page, () => page.reorderId = item.id);
-                }
-              });
-            }
-            Row({ space: 20 }) {
-              uiIcon('mdi-delete-outline.svg', 24, () => IndexStateHelpers.iconRoseColor(page));
-              Text(IndexStateHelpers.tr(page, 'ui_099')).fontSize(18).fontColor('#BA1A1A');
-            }
-            .width('100%')
-            .height(56)
-            .onClick(() => AccountActions.requestDelete(page, item));
-          }, (item: AuthenticatorRecord) => item.id);
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, bottom: 16 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#66000000')
-    .transition(IndexStateHelpers.fadeTransition(page));
-  }
-
-@Builder
 export function reorderSheet(page: IndexPageContext) {
     Column() {
       Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.reorderId = ''));
       Column() {
         buildSheetHandle(page);
-        Text(IndexStateHelpers.tr(page, 'ui_098'))
-          .width('100%')
-          .fontSize(22)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page))
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 12 });
+        Row() {
+          Blank().width(40);
+          Text(IndexStateHelpers.tr(page, 'ui_098'))
+            .layoutWeight(1)
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .textAlign(TextAlign.Center);
+          Button() {
+            uiIcon('mdi-close.svg', 24, () => IndexStateHelpers.secondaryTextColor(page));
+          }
+            .width(40)
+            .height(40)
+            .padding(0)
+            .backgroundColor('transparent')
+            .accessibilityText(IndexStateHelpers.tr(page, 'ui_142'))
+            .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.reorderId = ''));
+        }
+        .width('100%')
+        .margin({ bottom: 12 });
         ForEach(page.vault.authenticators.filter((item: AuthenticatorRecord) => item.id === page.reorderId),
           (item: AuthenticatorRecord) => {
             Row({ space: 20 }) {
@@ -199,8 +123,8 @@ export function reorderSheet(page: IndexPageContext) {
       }
       .width('100%')
       .padding({ left: 20, right: 20, bottom: 16 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')

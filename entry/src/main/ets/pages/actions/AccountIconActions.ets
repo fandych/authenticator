@@ -7,11 +7,68 @@ import * as AccountActions from './AccountActions';
 import * as FileAccessActions from './FileAccessActions';
 import { type IndexPageContext } from '../shared/IndexTypes';
 
+const ICON_PICKER_BATCH_SIZE: number = 48;
+const ICON_PICKER_LOAD_DELAY_MS: number = 32;
+
 export function openIconPicker(page: IndexPageContext, item: AuthenticatorRecord): void {
     page.iconPickerAuthenticatorId = item.id;
     page.selectedIconPackName = '';
     page.iconSearchText = '';
     IndexStateHelpers.animateUiTransition(page, () => page.showIconPicker = true);
+    refreshIconPicker(page);
+  }
+
+export function closeIconPicker(page: IndexPageContext): void {
+    page.iconPickerLoadToken++;
+    page.isIconPickerLoading = false;
+    IndexStateHelpers.animateUiTransition(page, () => page.showIconPicker = false);
+    page.iconPickerAuthenticatorId = '';
+  }
+
+export function searchIconPicker(page: IndexPageContext, query: string): void {
+    page.iconSearchText = query;
+    refreshIconPicker(page);
+  }
+
+export function selectIconPack(page: IndexPageContext, packName: string): void {
+    page.selectedIconPackName = packName;
+    refreshIconPicker(page);
+  }
+
+export function loadMoreIconPickerItems(page: IndexPageContext): void {
+    if (page.isIconPickerLoading || page.iconPickerVisibleCount >= iconPickerItemCount(page)) {
+      return;
+    }
+    page.isIconPickerLoading = true;
+    const loadToken = page.iconPickerLoadToken;
+    setTimeout(() => {
+      if (!page.showIconPicker || page.iconPickerLoadToken !== loadToken) {
+        return;
+      }
+      page.iconPickerVisibleCount = Math.min(
+        page.iconPickerVisibleCount + ICON_PICKER_BATCH_SIZE, iconPickerItemCount(page));
+      page.isIconPickerLoading = false;
+    }, ICON_PICKER_LOAD_DELAY_MS);
+  }
+
+function refreshIconPicker(page: IndexPageContext): void {
+    page.iconPickerLoadToken++;
+    page.iconPickerVisibleCount = 0;
+    page.isIconPickerLoading = true;
+    const loadToken = page.iconPickerLoadToken;
+    setTimeout(() => {
+      if (!page.showIconPicker || page.iconPickerLoadToken !== loadToken) {
+        return;
+      }
+      page.iconPickerVisibleCount = Math.min(ICON_PICKER_BATCH_SIZE, iconPickerItemCount(page));
+      page.isIconPickerLoading = false;
+    }, ICON_PICKER_LOAD_DELAY_MS);
+  }
+
+function iconPickerItemCount(page: IndexPageContext): number {
+    return page.selectedIconPackName.length === 0
+      ? IndexStateHelpers.filteredDefaultIconKeys(page).length
+      : selectedIconEntries(page).length;
   }
 
 export function selectedIconEntries(page: IndexPageContext): Array<IconPackEntry> {
@@ -68,8 +125,7 @@ export async function saveAccountIcon(page: IndexPageContext, iconValue: string,
         }
       }
       await IndexStateHelpers.saveVault(page, updated);
-      IndexStateHelpers.animateUiTransition(page, () => page.showIconPicker = false);
-      page.iconPickerAuthenticatorId = '';
+      closeIconPicker(page);
       IndexStateHelpers.showToast(page, successMessage);
     } catch (error) {
       IndexStateHelpers.showToast(page, AccountActions.errorMessage(page, error));

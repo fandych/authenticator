@@ -7,7 +7,8 @@ A native HarmonyOS phone port based on the behavior and backup format of [Stratu
 - TOTP and HOTP using SHA-1, SHA-256, or SHA-512, plus mOTP, Steam Guard, and Yandex OTP.
 - Manual setup, QR scanning, and account QR display for `otpauth://`, `motp://`, and Google Authenticator migration URIs.
 - HarmonyOS-styled account lists, native settings rows, adaptive colors, category and action menus, and sorting.
-- Search, categories, custom ordering, default/compact/tile views, code grouping, dark mode, and tap-to-copy with toast feedback.
+- Search, drag-sortable categories, custom account ordering, a one-account-per-row list, code grouping, light/dark/system themes, and tap-to-copy with toast feedback.
+- Choose from visual previews of home account card styles.
 - Android's 793-light/237-dark service icon catalog, Stratum icon-pack import and management, account icon selection, and custom image icons.
 - Direct backup import from andOTP, FreeOTP, FreeOTP+, Aegis, Bitwarden, Ente Auth, Proton Authenticator, WinAuth, 2FAS, KeePass, LastPass, TOTP Authenticator, Authenticator Plus, and URL-list files. The file importer detects recognizable formats; select the source format when encrypted or ambiguous files cannot be identified.
 - Encrypted FUN `.funbackup` export and restore using Argon2id/AES-GCM; legacy `.authpro` and Stratum backups remain available as separate import paths.

@@ -25,7 +25,8 @@ export const DEFAULT_ICON_KEYS: Array<string> = [
   'escapefromtarkov', 'eset', 'estateguru', 'etsy', 'eveonline', 'evernote', 'exaroton', 'expensify', 'facebook', 'faceit',
   'fanatical', 'fandom', 'fanduel', 'fansly', 'fastly', 'fastmail', 'favro', 'faxplus', 'federalstudentaid', 'fedora',
   'figma', 'filen', 'filescom', 'fimfiction', 'finnair', 'firecrawl', 'firefish', 'firefox', 'floatplane', 'flourish',
-  'flyio', 'flywheel', 'fmfw', 'followmyhealth', 'formstack', 'foxbit', 'fragdenstaat', 'frameio', 'front', 'fsecure',
+  'flyio', 'flywheel', 'fmfw', 'followmyhealth', 'formstack', 'forvia', 'forviahella', 'foxbit', 'fragdenstaat',
+  'frameio', 'front', 'fsecure',
   'funio', 'g2a', 'gab', 'gaijin', 'galaxus', 'gameguardian', 'gamemaker', 'gandi', 'gate', 'gemini',
   'generalmotors', 'getscreenme', 'gitcode', 'gitea', 'gitee', 'github', 'gitlab', 'glassdoor', 'gmx', 'gnome',
   'godaddy', 'gog', 'goldsaver', 'google', 'gosuslugi', 'goto', 'govbr', 'govuk', 'grammarly', 'greasyfork',
@@ -80,6 +81,8 @@ export const DEFAULT_ICON_KEYS: Array<string> = [
   'xing', 'yahoo', 'yandex', 'ynab', 'yubico', 'zabbix', 'zapier', 'zendesk', 'zerodha', 'zimbra',
   'zoho', 'zoom', 'zyxel',
 ];
+
+export const SVG_ICON_KEYS: Array<string> = ['forvia', 'forviahella'];
 
 export const DARK_ICON_KEYS: Array<string> = [
   '1password', '3cx', '500px', 'accelo', 'actionstep', 'activestate', 'activision', 'adafruit', 'affinity', 'airbus',

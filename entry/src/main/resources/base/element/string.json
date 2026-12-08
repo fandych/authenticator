@@ -1,5 +1,17 @@
 {
   "string": [
+    { "name": "card_style", "value": "Card style" },
+    { "name": "card_size_small", "value": "Small" },
+    { "name": "card_size_medium", "value": "Medium" },
+    { "name": "card_size_large", "value": "Large" },
+    { "name": "card_preview_provider", "value": "Example" },
+    { "name": "card_preview_accessibility", "value": "{0}, {1}" },
+    { "name": "card_preview_large", "value": "spacious" },
+    { "name": "card_preview_medium", "value": "balanced" },
+    { "name": "card_preview_small", "value": "compact" },
+    { "name": "card_preview_layout1", "value": "Provider, account and code on separate lines" },
+    { "name": "card_preview_layout2", "value": "Provider and account together, code below" },
+    { "name": "card_preview_layout3", "value": "Provider and account on the left, code on the right" },
     {
       "name": "authenticator_module_desc",
       "value": "FUN Authenticator"
@@ -282,7 +294,7 @@
     },
     {
       "name": "ui_067",
-      "value": "Close search"
+      "value": "Clear search"
     },
     {
       "name": "ui_068",
@@ -314,7 +326,7 @@
     },
     {
       "name": "ui_075",
-      "value": "Getting started"
+      "value": "How to use"
     },
     {
       "name": "ui_076",
@@ -343,6 +355,10 @@
     {
       "name": "ui_082",
       "value": "Settings"
+    },
+    {
+      "name": "home_tab",
+      "value": "Home"
     },
     {
       "name": "ui_083",
@@ -454,7 +470,19 @@
     },
     {
       "name": "ui_110",
-      "value": "Dark theme"
+      "value": "Theme"
+    },
+    {
+      "name": "theme_system",
+      "value": "System"
+    },
+    {
+      "name": "theme_light",
+      "value": "Light"
+    },
+    {
+      "name": "theme_dark",
+      "value": "Dark"
     },
     {
       "name": "ui_111",
@@ -490,7 +518,7 @@
     },
     {
       "name": "ui_119",
-      "value": "Manage authenticator categories"
+      "value": "Manage categories. Long-press and drag to reorder."
     },
     {
       "name": "ui_120",
@@ -498,7 +526,11 @@
     },
     {
       "name": "ui_121",
-      "value": "About"
+      "value": "Help and information"
+    },
+    {
+      "name": "settings_data_title",
+      "value": "Accounts and data"
     },
     {
       "name": "ui_122",
@@ -625,6 +657,10 @@
       "value": "No matching icons."
     },
     {
+      "name": "icon_library_loading",
+      "value": "Loading icons…"
+    },
+    {
       "name": "ui_153",
       "value": "Delete icon pack?"
     },
@@ -635,6 +671,46 @@
     {
       "name": "ui_155",
       "value": "Close getting started guide"
+    },
+    {
+      "name": "guide_supported_files_title",
+      "value": "Which files can I import?"
+    },
+    {
+      "name": "guide_import_title",
+      "value": "How do I import accounts?"
+    },
+    {
+      "name": "guide_question_starting",
+      "value": "How do I get started?"
+    },
+    {
+      "name": "guide_question_scan",
+      "value": "How do I add an account by scanning a QR code?"
+    },
+    {
+      "name": "guide_question_manual",
+      "value": "How do I add an account with a setup key?"
+    },
+    {
+      "name": "guide_question_uri",
+      "value": "How do I add an account with a URI?"
+    },
+    {
+      "name": "guide_question_backup",
+      "value": "How do I back up or restore accounts?"
+    },
+    {
+      "name": "guide_question_usage",
+      "value": "How do I use codes and troubleshoot issues?"
+    },
+    {
+      "name": "guide_question_security",
+      "value": "How do I keep my accounts secure?"
+    },
+    {
+      "name": "guide_supported_files_content",
+      "value": "Use + → Import other file for third-party exports. If a file is not detected, choose its source app manually. Password-protected exports require the password used to create them.\n\n• andOTP: JSON or encrypted backup\n• FreeOTP: encrypted Java-serialized backup\n• FreeOTP+, Aegis, Bitwarden, Ente Auth, Proton Authenticator, LastPass Authenticator: JSON backups\n• 2FAS: JSON backup\n• WinAuth: ZIP backup\n• KeePass: KDBX database (.kdbx)\n• TOTP Authenticator: Base64-encoded encrypted backup\n• Authenticator Plus: encrypted SQLite database\n• URI list: UTF-8 text file (.txt), one otpauth:// or motp:// URI per line; use + → Import URL list\n• FUN Authenticator: encrypted .funbackup; Stratum Authenticator: legacy .authpro; use + → Restore backup"
     },
     {
       "name": "ui_156",
@@ -674,7 +750,7 @@
     },
     {
       "name": "ui_165",
-      "value": "Tap an account on the home screen to copy its code (this can be disabled in settings); copying HOTP advances its counter. Use the account menu to edit details, category or icon, or show its QR code.\n\nIf a code is incorrect, check automatic time synchronization and verify the secret, type, algorithm, digits and period; also check the HOTP counter. After migration, verify the new codes work before deleting accounts from the old device."
+      "value": "Tap an account on the home screen to copy its code (this can be disabled in settings); copying HOTP advances its counter. Tap its icon to change it. Swipe an account left to edit details, assign a category, show its QR code, or reorder it when custom sorting is enabled. Delete is also available in the swipe actions.\n\nIf a code is incorrect, check automatic time synchronization and verify the secret, type, algorithm, digits and period; also check the HOTP counter. After migration, verify the new codes work before deleting accounts from the old device."
     },
     {
       "name": "ui_166",
@@ -855,6 +931,10 @@
     {
       "name": "delete_category",
       "value": "Delete category {0}"
+    },
+    {
+      "name": "reorder_category_accessibility",
+      "value": "Long-press and drag to reorder category {0}"
     },
     {
       "name": "icon_count",

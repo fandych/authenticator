@@ -27,20 +27,22 @@ export function qrCodeDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_138'))
             .layoutWeight(1)
-            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => QrCodeActions.closeQrCode(page));
           Button(IndexStateHelpers.tr(page, 'ui_139'))
             .layoutWeight(1)
             .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showQrCopyWarning = true));
         }
       }
       .width('100%')
       .padding({ left: 20, right: 20, top: 20, bottom: 20 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -63,20 +65,22 @@ export function urlExportWarningDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showUrlExportWarning = false));
           Button(IndexStateHelpers.tr(page, 'ui_143'))
             .layoutWeight(1)
             .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => BackupActions.exportUrlList(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -99,20 +103,22 @@ export function qrCopyWarningDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(IndexStateHelpers.surfaceColor(page))
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showQrCopyWarning = false));
           Button(IndexStateHelpers.tr(page, 'ui_146'))
             .layoutWeight(1)
             .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => QrCodeActions.copyQrUri(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')

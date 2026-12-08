@@ -1,8 +1,12 @@
 import { describe, it, expect } from '@ohos/hypium';
 import abilityDelegatorRegistry from '@ohos.app.ability.abilityDelegatorRegistry';
 import { resourceManager } from '@kit.LocalizationKit';
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { countResourceName, formatLocalizedText, languageForLocale } from '../../../main/ets/pages/Localization';
 import EntryAbility from '../../../main/ets/entryability/EntryAbility';
+import { resolveCardLayout, resolveCardSize, resolveThemeMode } from '../../../main/ets/model/store';
+import { formatGroupedCode } from '../../../main/ets/pages/components/AuthenticatorDisplay';
+import { showBottomTabs } from '../../../main/ets/pages/shared/IndexStateHelpers';
 
 function countText(resources: resourceManager.ResourceManager, language: 'zh' | 'en', name: string,
   counts: Array<number>, values: Array<string | number>): string {
@@ -11,6 +15,61 @@ function countText(resources: resourceManager.ResourceManager, language: 'zh' | 
 
 export default function localizationTest(): void {
   describe('UiLocalization', () => {
+    it('shows bottom tabs only on the main pages outside the guide', 0, () => {
+      expect(showBottomTabs(0, 'main', false)).assertTrue();
+      expect(showBottomTabs(1, 'main', false)).assertTrue();
+      for (const settingsPage of ['theme', 'card-style', 'code-group', 'categories', 'backup', 'icons', 'about']) {
+        expect(showBottomTabs(1, settingsPage, false)).assertFalse();
+      }
+      expect(showBottomTabs(0, 'theme', false)).assertTrue();
+      expect(showBottomTabs(0, 'main', true)).assertFalse();
+      expect(showBottomTabs(1, 'main', true)).assertFalse();
+      expect(showBottomTabs(1, 'theme', true)).assertFalse();
+    });
+    it('uses compatible defaults and validates card preferences', 0, () => {
+      expect(resolveCardSize(undefined)).assertEqual('medium');
+      expect(resolveCardSize('large')).assertEqual('large');
+      expect(resolveCardLayout(undefined)).assertEqual('layout1');
+      expect(resolveCardSize('medium')).assertEqual('medium');
+      expect(resolveCardSize('small')).assertEqual('small');
+      expect(resolveCardLayout('layout2')).assertEqual('layout2');
+      expect(resolveCardLayout('layout3')).assertEqual('layout3');
+      let sizeRejected = false;
+      let layoutRejected = false;
+      try {
+        resolveCardSize('invalid');
+      } catch (error) {
+        sizeRejected = true;
+      }
+      try {
+        resolveCardLayout('invalid');
+      } catch (error) {
+        layoutRejected = true;
+      }
+      expect(sizeRejected).assertTrue();
+      expect(layoutRejected).assertTrue();
+    });
+    it('formats six and eight digit grouping examples like account codes', 0, () => {
+      expect(formatGroupedCode('123456', 0)).assertEqual('123456');
+      expect(formatGroupedCode('123456', 2)).assertEqual('12 34 56');
+      expect(formatGroupedCode('12345678', 3)).assertEqual('123 456 78');
+      expect(formatGroupedCode('123456', 4)).assertEqual('1234 56');
+      expect(formatGroupedCode('123456', -2)).assertEqual('123 456');
+      expect(formatGroupedCode('12345678', -3)).assertEqual('123 456 78');
+    });
+    it('defaults to system and preserves legacy theme choices', 0, () => {
+      expect(resolveThemeMode(undefined, undefined)).assertEqual('system');
+      expect(resolveThemeMode(undefined, true)).assertEqual('dark');
+      expect(resolveThemeMode(undefined, false)).assertEqual('light');
+      expect(resolveThemeMode('system', true)).assertEqual('system');
+      let failed = false;
+      try {
+        resolveThemeMode('', false);
+      } catch (error) {
+        failed = true;
+      }
+      expect(failed).assertTrue();
+    });
     it('uses Simplified Chinese for Chinese locales and falls back to English for other locales', 0, () => {
       expect(languageForLocale('zh-CN')).assertEqual('zh');
       expect(languageForLocale('zh_CN')).assertEqual('zh');
@@ -32,10 +91,38 @@ export default function localizationTest(): void {
       const config = resources.getOverrideConfiguration();
       config.locale = 'en';
       expect(resources.getOverrideResourceManager(config).getStringByNameSync('ui_075'))
-        .assertEqual('Getting started');
+        .assertEqual('How to use');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('theme_system'))
+        .assertEqual('System');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('ui_067'))
+        .assertEqual('Clear search');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_style'))
+        .assertEqual('Card style');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_small'))
+        .assertEqual('Small');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_medium'))
+        .assertEqual('Medium');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_large'))
+        .assertEqual('Large');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_preview_layout3'))
+        .assertEqual('Provider and account on the left, code on the right');
       config.locale = 'zh-Hans';
       expect(resources.getOverrideResourceManager(config).getStringByNameSync('ui_075'))
-        .assertEqual('入门指南');
+        .assertEqual('使用方式');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('theme_system'))
+        .assertEqual('跟随系统');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('ui_067'))
+        .assertEqual('清除搜索');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_style'))
+        .assertEqual('卡片样式');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_small'))
+        .assertEqual('小');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_medium'))
+        .assertEqual('中');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_size_large'))
+        .assertEqual('大');
+      expect(resources.getOverrideResourceManager(config).getStringByNameSync('card_preview_layout3'))
+        .assertEqual('服务商与账号在左侧，验证码在右侧');
     });
     it('increments the shared language revision on configuration updates', 0, () => {
       const previous = AppStorage.get<number>('localeRevision');
@@ -49,6 +136,25 @@ export default function localizationTest(): void {
         AppStorage.delete('localeRevision');
       } else {
         AppStorage.setOrCreate('localeRevision', previous);
+      }
+    });
+    it('publishes the effective system color mode on configuration updates', 0, () => {
+      const previousColor = AppStorage.get<number>('effectiveColorMode');
+      const previousRevision = AppStorage.get<number>('localeRevision');
+      const ability = new EntryAbility();
+      ability.onConfigurationUpdate({ colorMode: ConfigurationConstant.ColorMode.COLOR_MODE_DARK });
+      expect(AppStorage.get<number>('effectiveColorMode')).assertEqual(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+      ability.onConfigurationUpdate({ colorMode: ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT });
+      expect(AppStorage.get<number>('effectiveColorMode')).assertEqual(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+      if (previousColor === undefined) {
+        AppStorage.delete('effectiveColorMode');
+      } else {
+        AppStorage.setOrCreate('effectiveColorMode', previousColor);
+      }
+      if (previousRevision === undefined) {
+        AppStorage.delete('localeRevision');
+      } else {
+        AppStorage.setOrCreate('localeRevision', previousRevision);
       }
     });
     it('uses the correct English count forms independently, including zero', 0, () => {

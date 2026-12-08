@@ -1,5 +1,17 @@
 {
   "string": [
+    { "name": "card_style", "value": "卡片样式" },
+    { "name": "card_size_small", "value": "小" },
+    { "name": "card_size_medium", "value": "中" },
+    { "name": "card_size_large", "value": "大" },
+    { "name": "card_preview_provider", "value": "示例服务" },
+    { "name": "card_preview_accessibility", "value": "{0}，{1}" },
+    { "name": "card_preview_large", "value": "宽松" },
+    { "name": "card_preview_medium", "value": "适中" },
+    { "name": "card_preview_small", "value": "紧凑" },
+    { "name": "card_preview_layout1", "value": "服务商、账号和验证码分别显示" },
+    { "name": "card_preview_layout2", "value": "服务商与账号同行，验证码在下方" },
+    { "name": "card_preview_layout3", "value": "服务商与账号在左侧，验证码在右侧" },
     {
       "name": "EntryAbility_desc",
       "value": "管理一次性密码账号和验证码"
@@ -274,7 +286,7 @@
     },
     {
       "name": "ui_067",
-      "value": "关闭搜索"
+      "value": "清除搜索"
     },
     {
       "name": "ui_068",
@@ -306,7 +318,7 @@
     },
     {
       "name": "ui_075",
-      "value": "入门指南"
+      "value": "使用方式"
     },
     {
       "name": "ui_076",
@@ -335,6 +347,10 @@
     {
       "name": "ui_082",
       "value": "设置"
+    },
+    {
+      "name": "home_tab",
+      "value": "主页"
     },
     {
       "name": "ui_083",
@@ -446,7 +462,19 @@
     },
     {
       "name": "ui_110",
-      "value": "深色主题"
+      "value": "主题"
+    },
+    {
+      "name": "theme_system",
+      "value": "跟随系统"
+    },
+    {
+      "name": "theme_light",
+      "value": "白天"
+    },
+    {
+      "name": "theme_dark",
+      "value": "夜间"
     },
     {
       "name": "ui_111",
@@ -482,7 +510,7 @@
     },
     {
       "name": "ui_119",
-      "value": "管理验证器分组"
+      "value": "管理验证器分组；长按并拖动可调整顺序"
     },
     {
       "name": "ui_120",
@@ -490,7 +518,11 @@
     },
     {
       "name": "ui_121",
-      "value": "关于"
+      "value": "帮助与信息"
+    },
+    {
+      "name": "settings_data_title",
+      "value": "账号与数据"
     },
     {
       "name": "ui_122",
@@ -617,6 +649,10 @@
       "value": "没有匹配的图标。"
     },
     {
+      "name": "icon_library_loading",
+      "value": "正在加载图标…"
+    },
+    {
       "name": "ui_153",
       "value": "删除图标包？"
     },
@@ -627,6 +663,46 @@
     {
       "name": "ui_155",
       "value": "关闭入门指南"
+    },
+    {
+      "name": "guide_supported_files_title",
+      "value": "可以导入哪些文件？"
+    },
+    {
+      "name": "guide_import_title",
+      "value": "如何导入账号？"
+    },
+    {
+      "name": "guide_question_starting",
+      "value": "如何开始使用？"
+    },
+    {
+      "name": "guide_question_scan",
+      "value": "如何通过扫描二维码添加账号？"
+    },
+    {
+      "name": "guide_question_manual",
+      "value": "如何使用设置密钥添加账号？"
+    },
+    {
+      "name": "guide_question_uri",
+      "value": "如何通过 URI 添加账号？"
+    },
+    {
+      "name": "guide_question_backup",
+      "value": "如何备份或恢复账号？"
+    },
+    {
+      "name": "guide_question_usage",
+      "value": "如何使用验证码并排查问题？"
+    },
+    {
+      "name": "guide_question_security",
+      "value": "如何保护账号安全？"
+    },
+    {
+      "name": "guide_supported_files_content",
+      "value": "第三方备份可通过“+”→“导入其他文件”导入。若文件未自动识别，请手动选择来源应用；受密码保护的备份需输入创建时设置的密码。\n\n• andOTP：JSON 或加密备份\n• FreeOTP：加密 Java 序列化备份\n• FreeOTP+、Aegis、Bitwarden、Ente Auth、Proton Authenticator、LastPass Authenticator：JSON 备份\n• 2FAS：JSON 备份\n• WinAuth：ZIP 备份\n• KeePass：KDBX 数据库（.kdbx）\n• TOTP Authenticator：Base64 编码的加密备份\n• Authenticator Plus：加密 SQLite 数据库\n• URI 清单：UTF-8 文本文件（.txt），每行一个 otpauth:// 或 motp:// URI；点击“+”→“导入 URL 清单”\n• FUN Authenticator：加密 .funbackup；Stratum Authenticator：旧版 .authpro；使用“+”→“恢复备份”"
     },
     {
       "name": "ui_156",
@@ -666,7 +742,7 @@
     },
     {
       "name": "ui_165",
-      "value": "在首页点击账号可复制验证码（可在设置中关闭）；HOTP 复制后计数器会前进。账号右侧菜单可编辑详情、分组、图标或显示二维码。\n\n如果验证码不正确，请检查手机时间是否自动同步，并核对密钥、类型、算法、位数和时间间隔；HOTP 还需核对计数器。迁移后先确认新验证码可用，再删除旧设备上的账号。"
+      "value": "在首页点击账号可复制验证码（可在设置中关闭）；HOTP 复制后计数器会前进。点击账号图标可更改图标。向左滑动账号可编辑详情、指定分组或显示二维码；自定义排序时还可调整顺序，删除也在左滑操作中。\n\n如果验证码不正确，请检查手机时间是否自动同步，并核对密钥、类型、算法、位数和时间间隔；HOTP 还需核对计数器。迁移后先确认新验证码可用，再删除旧设备上的账号。"
     },
     {
       "name": "ui_166",
@@ -847,6 +923,10 @@
     {
       "name": "delete_category",
       "value": "删除分组 {0}"
+    },
+    {
+      "name": "reorder_category_accessibility",
+      "value": "长按并拖动以调整分组顺序：{0}"
     },
     {
       "name": "icon_count",

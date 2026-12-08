@@ -1,8 +1,11 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { decryptAuthPro, decryptFunBackup, encryptAuthPro, encryptFunBackup, encryptLegacyAuthPro } from '../main/ets/model/backup';
-import { AuthenticatorRecord, AuthenticatorType, computeMotp, computeOtp, createAuthenticator, emptyVault, exportOtpUriList, parseOtpUri, utf8Bytes } from '../main/ets/model/otp';
+import { AuthenticatorCategory, AuthenticatorRecord, AuthenticatorType, computeMotp, computeOtp, createAuthenticator, emptyVault, exportOtpUriList, parseOtpUri, reorderCategories, utf8Bytes } from '../main/ets/model/otp';
 import { parseGoogleMigrationUri } from '../main/ets/model/migration';
+import { iconKeyForIssuer } from '../main/ets/model/iconresolver';
 import { localizeErrorMessage } from '../main/ets/model/messages';
+import { resolveCardLayout, resolveCardSize, resolveThemeMode } from '../main/ets/model/store';
+import { parseFunBackup } from '../main/ets/model/funBackupParser';
 import util from '@ohos.util';
 
 function testAuthenticator(type: AuthenticatorType, secret: string): AuthenticatorRecord {
@@ -14,6 +17,67 @@ function testAuthenticator(type: AuthenticatorType, secret: string): Authenticat
 
 export default function localUnitTest() {
   describe('Authenticator core', () => {
+    it('matches Forvia issuers to their bundled icons', 0, () => {
+      expect(iconKeyForIssuer('Forvia')).assertEqual('forvia');
+      expect(iconKeyForIssuer('Forvia Hella')).assertEqual('forviahella');
+    });
+
+    it('defaults legacy card preferences and rejects unsupported values', 0, () => {
+      expect(resolveCardSize(undefined)).assertEqual('medium');
+      expect(resolveCardLayout(undefined)).assertEqual('layout1');
+      expect(resolveCardSize('large')).assertEqual('large');
+      expect(resolveCardSize('medium')).assertEqual('medium');
+      expect(resolveCardSize('small')).assertEqual('small');
+      expect(resolveCardLayout('layout1')).assertEqual('layout1');
+      expect(resolveCardLayout('layout2')).assertEqual('layout2');
+      expect(resolveCardLayout('layout3')).assertEqual('layout3');
+      for (const value of ['', 'invalid', false, 1]) {
+        let sizeRejected = false;
+        let layoutRejected = false;
+        try {
+          resolveCardSize(value);
+        } catch (error) {
+          sizeRejected = true;
+        }
+        try {
+          resolveCardLayout(value);
+        } catch (error) {
+          layoutRejected = true;
+        }
+        expect(sizeRejected).assertTrue();
+        expect(layoutRejected).assertTrue();
+      }
+    });
+    it('parses theme modes and migrates legacy dark mode values', 0, () => {
+      expect(resolveThemeMode(undefined, undefined)).assertEqual('system');
+      expect(resolveThemeMode('system', true)).assertEqual('system');
+      expect(resolveThemeMode('light', true)).assertEqual('light');
+      expect(resolveThemeMode('dark', false)).assertEqual('dark');
+      expect(resolveThemeMode(undefined, true)).assertEqual('dark');
+      expect(resolveThemeMode(undefined, false)).assertEqual('light');
+      let failed = false;
+      try {
+        resolveThemeMode('invalid', true);
+      } catch (error) {
+        failed = true;
+      }
+      expect(failed).assertTrue();
+    });
+    it('reorders categories while preserving the original order until moved', 0, () => {
+      const categories: Array<AuthenticatorCategory> = [
+        { id: 'one', name: 'One', ranking: 4 },
+        { id: 'two', name: 'Two', ranking: 2 },
+        { id: 'three', name: 'Three', ranking: 9 }
+      ];
+      const reordered = reorderCategories(categories, 0, 2);
+
+      expect(reordered.map((category: AuthenticatorCategory) => category.id).join(',')).assertEqual('two,three,one');
+      expect(reordered.map((category: AuthenticatorCategory) => category.ranking).join(',')).assertEqual('0,1,2');
+      expect(categories.map((category: AuthenticatorCategory) => category.id).join(',')).assertEqual('one,two,three');
+      expect(reorderCategories(categories, -1, 2).map((category: AuthenticatorCategory) => category.id).join(','))
+        .assertEqual('one,two,three');
+    });
+
     it('localizes validation, import and unexpected error messages', 0, () => {
       expect(localizeErrorMessage('The secret must be a valid Base32 value.'))
         .assertEqual('密钥必须是有效的 Base32 格式。');
@@ -183,6 +247,22 @@ export default function localUnitTest() {
       expect(restored.authenticators[0].categoryId).assertEqual('favorites');
       expect(restored.categories[0].name).assertEqual('Favorites');
       expect(restored.customIcons[0].id).assertEqual('custom-1');
+    });
+
+    it('rejects invalid FUN backup envelopes', 0, () => {
+      for (const document of [
+        '{"format":"fun-authenticator-backup","version":2,"data":{"Authenticators":[]}}',
+        '{"format":"fun-authenticator-backup","version":1,"data":[]}',
+        '{"format":"fun-authenticator-backup","version":1,"data":{}}'
+      ]) {
+        let rejected = false;
+        try {
+          parseFunBackup(utf8Bytes(document));
+        } catch {
+          rejected = true;
+        }
+        expect(rejected).assertTrue();
+      }
     });
 
     it('imports unencrypted JSON without asking for a password', 0, async () => {

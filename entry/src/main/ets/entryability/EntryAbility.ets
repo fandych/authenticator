@@ -11,6 +11,9 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
+    if (newConfig.colorMode !== undefined) {
+      AppStorage.setOrCreate('effectiveColorMode', newConfig.colorMode);
+    }
     AppStorage.setOrCreate('localeRevision', (AppStorage.get<number>('localeRevision') ?? 0) + 1);
   }
 

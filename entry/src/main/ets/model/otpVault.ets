@@ -61,6 +61,41 @@ export function copyVault(
   return result;
 }
 
+export function rankCategories(categories: Array<AuthenticatorCategory>): Array<AuthenticatorCategory> {
+  const ranked: Array<AuthenticatorCategory> = [];
+  for (let index = 0; index < categories.length; index++) {
+    const category = categories[index];
+    if (category !== undefined) {
+      ranked.push({
+        id: category.id,
+        name: category.name,
+        ranking: index
+      });
+    }
+  }
+  return ranked;
+}
+
+export function reorderCategories(
+  categories: Array<AuthenticatorCategory>,
+  fromIndex: number,
+  toIndex: number
+): Array<AuthenticatorCategory> {
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
+    fromIndex < 0 || fromIndex >= categories.length || toIndex < 0 || toIndex >= categories.length ||
+    fromIndex === toIndex) {
+    return categories.slice();
+  }
+
+  const reordered = categories.slice();
+  const moved = reordered.splice(fromIndex, 1)[0];
+  if (moved === undefined) {
+    return categories.slice();
+  }
+  reordered.splice(toIndex, 0, moved);
+  return rankCategories(reordered);
+}
+
 export function mergeVaults(existing: VaultData, imported: VaultData): VaultData {
   const categories: Array<AuthenticatorCategory> = [];
   for (const category of existing.categories) {
@@ -150,6 +185,6 @@ export function mergeVaults(existing: VaultData, imported: VaultData): VaultData
     }
   }
 
-  return { authenticators, categories, customIcons };
+  return { authenticators, categories: rankCategories(categories), customIcons };
 }
 

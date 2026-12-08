@@ -1,4 +1,3 @@
-import { AuthenticatorCategory } from '../../model/otp';
 import { EXTERNAL_IMPORT_OPTIONS, ExternalImportOption } from '../../model/imports';
 import { sheetHandle as buildSheetHandle } from './HomeScreen';
 import { uiIcon } from './UiIcon';
@@ -8,97 +7,31 @@ import * as ImportActions from '../actions/ImportActions';
 import { type IndexPageContext } from '../shared/IndexTypes';
 
 @Builder
-export function categoryMenuSheet(page: IndexPageContext) {
-    Column() {
-      Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showCategoryMenu = false));
-      Column() {
-        buildSheetHandle(page);
-        Text(IndexStateHelpers.tr(page, 'ui_083'))
-          .width('100%')
-          .fontSize(20)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page))
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 8 });
-        Scroll() {
-          Column({ space: 4 }) {
-            Row() {
-              Text(IndexStateHelpers.tr(page, 'ui_001'))
-                .fontSize(16)
-                .fontColor(page.selectedCategoryId.length === 0 ? IndexStateHelpers.primaryColor(page) : IndexStateHelpers.primaryTextColor(page))
-                .layoutWeight(1);
-              if (page.selectedCategoryId.length === 0) {
-                uiIcon('check.svg', 18, () => IndexStateHelpers.primaryColor(page));
-              }
-            }
-            .width('100%')
-            .height(48)
-            .padding({ left: 12, right: 12 })
-            .backgroundColor(page.selectedCategoryId.length === 0 ? IndexStateHelpers.accentSoftColor(page) : 'transparent')
-            .borderRadius(8)
-            .onClick(() => {
-              page.selectedCategoryId = '';
-              IndexStateHelpers.animateUiTransition(page, () => page.showCategoryMenu = false);
-            });
-            ForEach(page.vault.categories, (category: AuthenticatorCategory) => {
-              Row() {
-                Text(category.name)
-                  .fontSize(16)
-                  .fontColor(page.selectedCategoryId === category.id ? IndexStateHelpers.primaryColor(page) : IndexStateHelpers.primaryTextColor(page))
-                  .layoutWeight(1);
-                if (page.selectedCategoryId === category.id) {
-                  uiIcon('check.svg', 18, () => IndexStateHelpers.primaryColor(page));
-                }
-              }
-              .width('100%')
-              .height(48)
-              .padding({ left: 12, right: 12 })
-              .backgroundColor(page.selectedCategoryId === category.id ? IndexStateHelpers.accentSoftColor(page) : 'transparent')
-              .borderRadius(8)
-              .onClick(() => {
-                page.selectedCategoryId = category.id;
-                IndexStateHelpers.animateUiTransition(page, () => page.showCategoryMenu = false);
-              });
-            }, (category: AuthenticatorCategory) => category.id);
-          }
-          .width('100%')
-          .justifyContent(FlexAlign.Start)
-          .alignItems(HorizontalAlign.Start)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .scrollBar(BarState.Auto)
-        .scrollable(ScrollDirection.Vertical)
-        .initialOffset({ xOffset: 0, yOffset: 0 })
-        .align(Alignment.TopStart);
-      }
-      .width('100%')
-      .height('56%')
-      .justifyContent(FlexAlign.Start)
-      .alignItems(HorizontalAlign.Start)
-      .padding({ left: 20, right: 20, bottom: 12 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#66000000')
-    .transition(IndexStateHelpers.fadeTransition(page));
-  }
-
-@Builder
 export function addMenuSheet(page: IndexPageContext) {
     Column() {
       Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showAddMenu = false));
       Column() {
         buildSheetHandle(page);
-        Text(IndexStateHelpers.tr(page, 'ui_084'))
-          .width('100%')
-          .fontSize(24)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page))
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 12 });
+        Row() {
+          Blank().width(40);
+          Text(IndexStateHelpers.tr(page, 'ui_084'))
+            .layoutWeight(1)
+            .fontSize(24)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .textAlign(TextAlign.Center);
+          Button() {
+            uiIcon('mdi-close.svg', 24, () => IndexStateHelpers.secondaryTextColor(page));
+          }
+            .width(40)
+            .height(40)
+            .padding(0)
+            .backgroundColor('transparent')
+            .accessibilityText(IndexStateHelpers.tr(page, 'ui_142'))
+            .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showAddMenu = false));
+        }
+        .width('100%')
+        .margin({ bottom: 12 });
         Row({ space: 20 }) {
           Image($rawfile('qr-code.svg'))
             .width(24)
@@ -186,8 +119,8 @@ export function addMenuSheet(page: IndexPageContext) {
       }
       .width('100%')
       .padding({ left: 20, right: 20, bottom: 16 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -201,18 +134,32 @@ export function importMenuSheet(page: IndexPageContext) {
       Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showImportMenu = false));
       Column() {
         buildSheetHandle(page);
-        Text(IndexStateHelpers.tr(page, 'ui_090'))
-          .width('100%')
-          .fontSize(22)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(IndexStateHelpers.primaryTextColor(page))
-          .textAlign(TextAlign.Center)
-          .margin({ bottom: 12 });
+        Row() {
+          Blank().width(40);
+          Text(IndexStateHelpers.tr(page, 'ui_090'))
+            .layoutWeight(1)
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .textAlign(TextAlign.Center);
+          Button() {
+            uiIcon('mdi-close.svg', 24, () => IndexStateHelpers.secondaryTextColor(page));
+          }
+            .width(40)
+            .height(40)
+            .padding(0)
+            .backgroundColor('transparent')
+            .accessibilityText(IndexStateHelpers.tr(page, 'ui_142'))
+            .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showImportMenu = false));
+        }
+        .width('100%')
+        .margin({ bottom: 12 });
         Scroll() {
           Column() {
             Text('Stratum')
               .width('100%')
               .height(48)
+              .padding({ left: 12, right: 12 })
               .fontSize(16)
               .fontColor(IndexStateHelpers.primaryTextColor(page))
               .onClick(() => {
@@ -226,6 +173,7 @@ export function importMenuSheet(page: IndexPageContext) {
               Text(IndexStateHelpers.importFormatLabel(page, option.format))
                 .width('100%')
                 .height(48)
+                .padding({ left: 12, right: 12 })
                 .fontSize(16)
                 .fontColor(IndexStateHelpers.primaryTextColor(page))
                 .onClick(() => {
@@ -238,13 +186,14 @@ export function importMenuSheet(page: IndexPageContext) {
         }
         .width('100%')
         .layoutWeight(1)
-        .scrollBar(BarState.Auto);
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring);
       }
       .width('100%')
       .height('65%')
       .padding({ left: 20, right: 20, bottom: 16 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')

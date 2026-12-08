@@ -27,7 +27,7 @@ export function uriEditorSheet(page: IndexPageContext) {
           .fontSize(16)
           .fontColor(IndexStateHelpers.primaryTextColor(page))
           .backgroundColor('transparent')
-          .border({ width: 1, color: page.darkMode ? '#737A82' : '#71787E', radius: 4 })
+          .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
           .padding(16)
           .onChange((value: string) => {
             page.uriText = value;
@@ -47,15 +47,15 @@ export function uriEditorSheet(page: IndexPageContext) {
             .height(48)
             .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
-            .borderRadius(8)
+            .borderRadius(14)
             .onClick(() => AuthenticatorActions.parseOtpUriField(page));
         }
         .width('100%');
       }
       .width('100%')
       .padding({ left: 20, right: 20, bottom: 20 })
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 16, topRight: 16 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -88,27 +88,32 @@ export function passwordDialog(page: IndexPageContext) {
           .fontColor(IndexStateHelpers.secondaryTextColor(page));
         TextInput({ placeholder: IndexStateHelpers.tr(page, 'ui_190'), text: page.password })
           .type(InputType.Password)
+          .height(48)
+          .backgroundColor(IndexStateHelpers.pageColor(page))
+          .border({ width: 1, color: page.darkMode ? '#343A40' : '#E5E8EB', radius: 14 })
           .onChange((value: string) => page.password = value);
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(page.darkMode ? '#374151' : '#EDF1F8')
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => {
               IndexStateHelpers.animateUiTransition(page, () => page.showPasswordDialog = false);
               page.password = '';
             });
           Button(IndexStateHelpers.tr(page, 'ui_191'))
             .layoutWeight(1)
-            .backgroundColor('#325BEA')
+            .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => ImportActions.confirmPassword(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -132,20 +137,22 @@ export function restoreDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(page.darkMode ? '#374151' : '#EDF1F8')
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => BackupActions.cancelRestore(page));
           Button(IndexStateHelpers.tr(page, 'ui_193'))
             .layoutWeight(1)
             .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => BackupActions.acceptRestore(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -168,20 +175,22 @@ export function deleteDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(page.darkMode ? '#374151' : '#EDF1F8')
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showDeleteDialog = false));
           Button(IndexStateHelpers.tr(page, 'ui_099'))
             .layoutWeight(1)
             .backgroundColor('#B42318')
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => AccountActions.confirmDelete(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')
@@ -205,20 +214,22 @@ export function migrationDialog(page: IndexPageContext) {
         Row({ space: 8 }) {
           Button(IndexStateHelpers.tr(page, 'ui_142'))
             .layoutWeight(1)
-            .backgroundColor(page.darkMode ? '#374151' : '#EDF1F8')
+            .backgroundColor(IndexStateHelpers.accentSoftColor(page))
             .fontColor(IndexStateHelpers.primaryTextColor(page))
+            .borderRadius(14)
             .onClick(() => AccountActions.cancelMigration(page));
           Button(IndexStateHelpers.tr(page, 'ui_197'))
             .layoutWeight(1)
-            .backgroundColor('#325BEA')
+            .backgroundColor(IndexStateHelpers.primaryColor(page))
             .fontColor('#FFFFFF')
+            .borderRadius(14)
             .onClick(() => AccountActions.acceptMigration(page));
         }
       }
       .width('100%')
       .padding(22)
-      .backgroundColor(IndexStateHelpers.pageColor(page))
-      .borderRadius({ topLeft: 12, topRight: 12 });
+      .backgroundColor(IndexStateHelpers.surfaceColor(page))
+      .borderRadius({ topLeft: 24, topRight: 24 });
     }
     .width('100%')
     .height('100%')

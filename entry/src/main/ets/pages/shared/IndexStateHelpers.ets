@@ -1,9 +1,9 @@
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { curves, promptAction } from '@kit.ArkUI';
 import { resourceManager } from '@kit.LocalizationKit';
 import { AuthenticatorRecord, utf8Bytes, VaultData } from '../../model/otp';
-import { AppPreferences, AuthenticatorSortMode, AuthenticatorViewMode, VaultStore } from '../../model/store';
-import { DEFAULT_ICON_KEYS } from '../../model/iconcatalog';
+import { AppPreferences, AuthenticatorCardLayout, AuthenticatorCardSize, AuthenticatorSortMode, AuthenticatorViewMode, ThemeMode, VaultStore } from '../../model/store';
+import { DEFAULT_ICON_KEYS, SVG_ICON_KEYS } from '../../model/iconcatalog';
 import { hasDarkIcon, iconKeyForIssuer, isDefaultIconKey } from '../../model/iconresolver';
 import { ExternalImportFormat, labelForFormat } from '../../model/imports';
 import { countResourceName, formatLocalizedText, languageForLocale } from '../Localization';
@@ -70,18 +70,50 @@ export async function initialize(page: IndexPageContext): Promise<void> {
       }
       page.store = await VaultStore.open(page.context);
       page.vault = await page.store.load();
-      page.darkMode = await page.store.loadDarkMode();
+      const themeMode = await page.store.loadThemeMode();
+      applyTheme(page, themeMode);
       const preferences = await page.store.loadAppPreferences();
-      page.viewMode = preferences.viewMode;
+      page.viewMode = 'default';
       page.sortMode = preferences.sortMode;
       page.codeGroupSize = preferences.codeGroupSize;
       page.showUsernames = preferences.showUsernames;
       page.tapToCopy = preferences.tapToCopy;
       page.lockOrdering = preferences.lockOrdering;
+      page.cardSize = preferences.cardSize;
+      page.cardLayout = preferences.cardLayout;
       page.iconPacks = await page.store.loadIconPacks();
     } catch (error) {
       showToast(page, AccountActions.errorMessage(page, error));
     }
+  }
+
+export function refreshSystemTheme(page: IndexPageContext): void {
+    if (page.context === null) {
+      throw new Error('Unable to access the application context.');
+    }
+    page.darkMode = page.context.resourceManager.getConfigurationSync().colorMode === resourceManager.ColorMode.DARK;
+  }
+
+export function applyTheme(page: IndexPageContext, mode: ThemeMode): void {
+    if (page.context === null) {
+      throw new Error('Unable to access the application context.');
+    }
+    const colorMode = mode === 'dark' ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK :
+      mode === 'light' ? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT :
+        ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
+    page.context.getApplicationContext().setColorMode(colorMode);
+    page.themeMode = mode;
+    if (mode === 'system') {
+      refreshSystemTheme(page);
+    } else {
+      page.darkMode = mode === 'dark';
+    }
+  }
+
+export const BOTTOM_BAR_CONTENT_OFFSET: number = 112;
+
+export function showBottomTabs(selectedTabIndex: number, settingsPage: string, showGuide: boolean): boolean {
+    return !showGuide && (selectedTabIndex !== 1 || settingsPage === 'main');
   }
 
 export function pageColor(page: IndexPageContext): string {
@@ -137,6 +169,9 @@ export async function saveVault(page: IndexPageContext, vault: VaultData = page.
       throw new Error('The local data store is not ready yet.');
     }
     page.vault = await page.store.save(vault);
+    if (page.vault.authenticators.length === 0) {
+      page.searchText = '';
+    }
     page.iconSourceCache.clear();
   }
 
@@ -175,7 +210,8 @@ export function customIconSource(page: IndexPageContext, iconValue: string): str
 export function defaultIconSource(page: IndexPageContext, iconKey: string) {
     const key = isDefaultIconKey(iconKey) ? iconKey : 'default';
     const fileName = page.darkMode && hasDarkIcon(key) ? `${key}_dark` : key;
-    return $rawfile(`icons/${fileName}.png`);
+    const extension = SVG_ICON_KEYS.includes(key) ? 'svg' : 'png';
+    return $rawfile(`icons/${fileName}.${extension}`);
   }
 
 export function defaultIconKey(page: IndexPageContext, item: AuthenticatorRecord): string {
@@ -230,12 +266,15 @@ export function visibleAuthenticators(page: IndexPageContext): Array<Authenticat
 export async function saveAppPreferences(page: IndexPageContext, viewMode: AuthenticatorViewMode = page.viewMode,
     sortMode: AuthenticatorSortMode = page.sortMode, codeGroupSize: number = page.codeGroupSize,
     showUsernames: boolean = page.showUsernames, tapToCopy: boolean = page.tapToCopy,
-    lockOrdering: boolean = page.lockOrdering): Promise<void> {
+    lockOrdering: boolean = page.lockOrdering, cardSize: AuthenticatorCardSize = page.cardSize,
+    cardLayout: AuthenticatorCardLayout = page.cardLayout): Promise<void> {
     try {
       if (page.store === null) {
         throw new Error('The local data store is not ready yet.');
       }
-      const preferences: AppPreferences = { viewMode, sortMode, codeGroupSize, showUsernames, tapToCopy, lockOrdering };
+      const preferences: AppPreferences = {
+        viewMode, sortMode, codeGroupSize, showUsernames, tapToCopy, lockOrdering, cardSize, cardLayout
+      };
       await page.store.saveAppPreferences(preferences);
       page.viewMode = viewMode;
       page.sortMode = sortMode;
@@ -243,9 +282,17 @@ export async function saveAppPreferences(page: IndexPageContext, viewMode: Authe
       page.showUsernames = showUsernames;
       page.tapToCopy = tapToCopy;
       page.lockOrdering = lockOrdering;
+      page.cardSize = cardSize;
+      page.cardLayout = cardLayout;
     } catch (error) {
       showToast(page, AccountActions.errorMessage(page, error));
     }
+  }
+
+export async function saveCardPreferences(page: IndexPageContext, cardSize: AuthenticatorCardSize,
+    cardLayout: AuthenticatorCardLayout): Promise<void> {
+    await saveAppPreferences(page, page.viewMode, page.sortMode, page.codeGroupSize,
+      page.showUsernames, page.tapToCopy, page.lockOrdering, cardSize, cardLayout);
   }
 
 export function titleForCategory(page: IndexPageContext): string {
