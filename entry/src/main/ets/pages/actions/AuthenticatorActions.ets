@@ -15,7 +15,7 @@ export function openNewEditor(page: IndexPageContext, type: AuthenticatorType = 
     page.periodText = String(page.editor.period);
     page.counterText = String(page.editor.counter);
     page.uriText = '';
-    IndexStateHelpers.animateUiTransition(page, () => {
+    IndexStateHelpers.animatePageTransition(page, () => {
       page.showAdvancedOptions = false;
       page.showTypeOptions = false;
       page.showEditor = true;
@@ -28,8 +28,8 @@ export function openUriEditor(page: IndexPageContext): void {
   }
 
 export function openGuide(page: IndexPageContext): void {
-    IndexStateHelpers.animateUiTransition(page, () => {
-      page.showAddMenu = false;
+    IndexStateHelpers.animateUiTransition(page, () => page.showAddMenu = false);
+    IndexStateHelpers.animatePageTransition(page, () => {
       page.showGuide = true;
     });
   }
@@ -41,7 +41,7 @@ export function openEditEditor(page: IndexPageContext, item: AuthenticatorRecord
     page.periodText = String(item.period);
     page.counterText = String(item.counter);
     page.uriText = '';
-    IndexStateHelpers.animateUiTransition(page, () => {
+    IndexStateHelpers.animatePageTransition(page, () => {
       page.showAdvancedOptions = false;
       page.showTypeOptions = false;
       page.showEditor = true;
@@ -74,7 +74,7 @@ export async function saveAuthenticator(page: IndexPageContext): Promise<void> {
         records.push(validated);
       }
       await IndexStateHelpers.saveVault(page, copyVault(page.vault, records));
-      IndexStateHelpers.animateUiTransition(page, () => page.showEditor = false);
+      IndexStateHelpers.animatePageTransition(page, () => page.showEditor = false);
       IndexStateHelpers.showToast(page, page.editingId.length === 0 ? IndexStateHelpers.tr(page, 'ui_003') : IndexStateHelpers.tr(page, 'ui_004'));
     } catch (error) {
       IndexStateHelpers.showToast(page, AccountActions.errorMessage(page, error));
@@ -270,8 +270,8 @@ export function applyOtpUri(page: IndexPageContext, uri: string): void {
       page.counterText = String(parsed.authenticator.counter);
       page.editingId = '';
       page.uriText = '';
-      IndexStateHelpers.animateUiTransition(page, () => {
-        page.showUriEditor = false;
+      IndexStateHelpers.animateUiTransition(page, () => page.showUriEditor = false);
+      IndexStateHelpers.animatePageTransition(page, () => {
         page.showAdvancedOptions = false;
         page.showTypeOptions = false;
         page.showEditor = true;

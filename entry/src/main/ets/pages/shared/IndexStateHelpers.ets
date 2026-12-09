@@ -11,6 +11,8 @@ import { sha1 } from '@noble/hashes/legacy.js';
 import * as AccountActions from '../actions/AccountActions';
 import * as AccountIconActions from '../actions/AccountIconActions';
 import { type IndexPageContext } from './IndexTypes';
+import { pageBackgroundColor } from './SystemAppearance';
+import { PAGE_TRANSITION_DURATION } from './PageMotion';
 
 export function language(page: IndexPageContext): 'zh' | 'en' {
     // Reading the revision makes resource lookups reactive to configuration updates.
@@ -60,6 +62,25 @@ export function fadeTransition(page: IndexPageContext): TransitionEffect {
     return TransitionEffect.OPACITY.animation({
       duration: 350,
       curve: curves.springMotion(0.35, 1, 0)
+    });
+  }
+
+export function animatePageTransition(page: IndexPageContext, update: () => void): void {
+    try {
+      page.getUIContext().animateTo({
+        duration: PAGE_TRANSITION_DURATION,
+        curve: Curve.Linear
+      }, update);
+    } catch (error) {
+      console.error(`Unable to animate page transition: ${JSON.stringify(error)}`);
+      update();
+    }
+  }
+
+export function pageFadeTransition(): TransitionEffect {
+    return TransitionEffect.OPACITY.animation({
+      duration: PAGE_TRANSITION_DURATION,
+      curve: Curve.Linear
     });
   }
 
@@ -117,7 +138,7 @@ export function showBottomTabs(selectedTabIndex: number, settingsPage: string, s
   }
 
 export function pageColor(page: IndexPageContext): string {
-    return page.darkMode ? '#111418' : '#F1F3F5';
+    return pageBackgroundColor(page.darkMode);
   }
 
 export function surfaceColor(page: IndexPageContext): string {

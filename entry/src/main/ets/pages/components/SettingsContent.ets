@@ -148,5 +148,5 @@ export function settingsContent(page: IndexPageContext) {
     .width('100%')
     .height('100%')
     .backgroundColor(IndexStateHelpers.pageColor(page))
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }

@@ -7,6 +7,22 @@ import EntryAbility from '../../../main/ets/entryability/EntryAbility';
 import { resolveCardLayout, resolveCardSize, resolveThemeMode } from '../../../main/ets/model/store';
 import { formatGroupedCode } from '../../../main/ets/pages/components/AuthenticatorDisplay';
 import { showBottomTabs } from '../../../main/ets/pages/shared/IndexStateHelpers';
+import { pageBackgroundColor, statusBarDimming, statusBarProperties } from '../../../main/ets/pages/shared/SystemAppearance';
+
+function luminance(color: string): number {
+  const channels: Array<number> = [
+    parseInt(color.substring(1, 3), 16) / 255,
+    parseInt(color.substring(3, 5), 16) / 255,
+    parseInt(color.substring(5, 7), 16) / 255
+  ].map((value: number) => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(background: string, foreground: string): number {
+  const first = luminance(background);
+  const second = luminance(foreground);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
 
 function countText(resources: resourceManager.ResourceManager, language: 'zh' | 'en', name: string,
   counts: Array<number>, values: Array<string | number>): string {
@@ -15,6 +31,35 @@ function countText(resources: resourceManager.ResourceManager, language: 'zh' | 
 
 export default function localizationTest(): void {
   describe('UiLocalization', () => {
+    it('matches status bars to page backgrounds with readable content', 0, () => {
+      for (const darkMode of [false, true]) {
+        const properties = statusBarProperties(darkMode);
+        const background = properties.statusBarColor ?? '';
+        const foreground = properties.statusBarContentColor ?? '';
+        expect(background).assertEqual(pageBackgroundColor(darkMode));
+        expect(foreground).assertEqual(darkMode ? '#FFFFFF' : '#000000');
+        expect(contrastRatio(background, foreground) >= 3).assertTrue();
+      }
+      const splash = statusBarProperties(true, true);
+      expect(splash.statusBarColor).assertEqual('#FFFFFF');
+      expect(splash.statusBarContentColor).assertEqual('#000000');
+      expect(contrastRatio(splash.statusBarColor ?? '', splash.statusBarContentColor ?? '') >= 3).assertTrue();
+    });
+    it('matches status bars to dimmed pages while keeping their contents readable', 0, () => {
+      for (const darkMode of [false, true]) {
+        for (const layers of [[1, 0], [0, 1], [1, 1]]) {
+          const properties = statusBarProperties(darkMode, false, statusBarDimming(layers[0], layers[1]));
+          expect(contrastRatio(properties.statusBarColor ?? '', properties.statusBarContentColor ?? '') >= 3)
+            .assertTrue();
+        }
+      }
+      const standard = statusBarProperties(false, false, statusBarDimming(1, 0));
+      expect(standard.statusBarColor).assertEqual('#919293');
+      expect(standard.statusBarContentColor).assertEqual('#000000');
+      const strong = statusBarProperties(false, false, statusBarDimming(0, 1));
+      expect(strong.statusBarColor).assertEqual('#606162');
+      expect(strong.statusBarContentColor).assertEqual('#FFFFFF');
+    });
     it('shows bottom tabs only on the main pages outside the guide', 0, () => {
       expect(showBottomTabs(0, 'main', false)).assertTrue();
       expect(showBottomTabs(1, 'main', false)).assertTrue();

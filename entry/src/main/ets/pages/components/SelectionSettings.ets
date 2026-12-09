@@ -68,7 +68,8 @@ export function themeSettingsContent(page: IndexPageContext) {
     .layoutWeight(1)
     .align(Alignment.Top)
     .scrollBar(BarState.Auto)
-    .edgeEffect(EdgeEffect.Spring);
+    .edgeEffect(EdgeEffect.Spring)
+    .transition(IndexStateHelpers.pageFadeTransition());
   }
 
 @Builder
@@ -97,7 +98,8 @@ export function codeGroupSettingsContent(page: IndexPageContext) {
     .layoutWeight(1)
     .align(Alignment.Top)
     .scrollBar(BarState.Auto)
-    .edgeEffect(EdgeEffect.Spring);
+    .edgeEffect(EdgeEffect.Spring)
+    .transition(IndexStateHelpers.pageFadeTransition());
   }
 
 function cardPreviewRecord(page: IndexPageContext): AuthenticatorRecord {
@@ -155,5 +157,6 @@ export function cardStyleSettingsContent(page: IndexPageContext) {
   .layoutWeight(1)
   .align(Alignment.Top)
   .scrollBar(BarState.Auto)
-  .edgeEffect(EdgeEffect.Spring);
+  .edgeEffect(EdgeEffect.Spring)
+  .transition(IndexStateHelpers.pageFadeTransition());
 }

@@ -106,7 +106,7 @@ export function aboutSettingsContent(page: IndexPageContext) {
     .align(Alignment.Top)
     .scrollBar(BarState.Auto)
     .edgeEffect(EdgeEffect.Spring)
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }
 
 @Builder
@@ -187,5 +187,5 @@ export function categoriesSettingsContent(page: IndexPageContext) {
     .justifyContent(FlexAlign.Start)
     .alignItems(HorizontalAlign.Start)
     .padding({ top: 16, bottom: 20 })
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }

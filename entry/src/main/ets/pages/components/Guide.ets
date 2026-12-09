@@ -32,7 +32,7 @@ export function guideContent(page: IndexPageContext) {
     .align(Alignment.Top)
     .scrollBar(BarState.Auto)
     .edgeEffect(EdgeEffect.Spring)
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }
 
 @Builder

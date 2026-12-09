@@ -1,4 +1,4 @@
-import { curves } from '@kit.ArkUI';
+import { PAGE_TRANSITION_DURATION } from './shared/PageMotion';
 
 @Entry
 @Component
@@ -19,9 +19,9 @@ struct Splash {
   }
 
   pageTransition() {
-    PageTransitionEnter({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionEnter({ duration: PAGE_TRANSITION_DURATION, curve: Curve.Linear })
       .opacity(0)
-    PageTransitionExit({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionExit({ duration: PAGE_TRANSITION_DURATION, curve: Curve.Linear })
       .opacity(0)
   }
 

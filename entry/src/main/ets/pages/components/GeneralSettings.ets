@@ -97,7 +97,7 @@ export function generalSettingsContent(page: IndexPageContext) {
           .width('100%')
           .constraintSize({ minHeight: 54 })
           .padding({ left: 20, right: 16, top: 4, bottom: 4 })
-          .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'theme'));
+          .onClick(() => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'theme'));
           settingsDivider(page);
           Row() {
             Text(IndexStateHelpers.tr(page, 'card_style'))
@@ -109,7 +109,7 @@ export function generalSettingsContent(page: IndexPageContext) {
           .width('100%')
           .constraintSize({ minHeight: 54 })
           .padding({ left: 20, right: 16, top: 4, bottom: 4 })
-          .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'card-style'));
+          .onClick(() => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'card-style'));
           settingsDivider(page);
           Row() {
             Text(IndexStateHelpers.tr(page, 'ui_115'))
@@ -124,7 +124,7 @@ export function generalSettingsContent(page: IndexPageContext) {
           .width('100%')
           .constraintSize({ minHeight: 54 })
           .padding({ left: 20, right: 16, top: 4, bottom: 4 })
-          .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'code-group'));
+          .onClick(() => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'code-group'));
         }
         .width('100%')
         .backgroundColor(IndexStateHelpers.surfaceColor(page))
@@ -135,10 +135,10 @@ export function generalSettingsContent(page: IndexPageContext) {
         settingsSectionTitle(page, IndexStateHelpers.tr(page, 'settings_data_title'));
         Column() {
           settingsNavigationRow(page, IndexStateHelpers.tr(page, 'ui_081'),
-            'mdi-folder-outline.svg', () => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'categories'));
+            'mdi-folder-outline.svg', () => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'categories'));
           settingsDivider(page);
           settingsNavigationRow(page, IndexStateHelpers.tr(page, 'ui_117'),
-            'mdi-backup-restore.svg', () => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'backup'));
+            'mdi-backup-restore.svg', () => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'backup'));
         }
         .width('100%')
         .backgroundColor(IndexStateHelpers.surfaceColor(page))
@@ -155,7 +155,7 @@ export function generalSettingsContent(page: IndexPageContext) {
             'mdi-shield-account-outline.svg', () => IconPackActions.openPrivacyPolicy(page));
           settingsDivider(page);
           settingsNavigationRow(page, IndexStateHelpers.tr(page, 'about_title'),
-            'mdi-cog-outline.svg', () => IndexStateHelpers.animateUiTransition(page, () => page.settingsPage = 'about'));
+            'mdi-cog-outline.svg', () => IndexStateHelpers.animatePageTransition(page, () => page.settingsPage = 'about'));
         }
         .width('100%')
         .backgroundColor(IndexStateHelpers.surfaceColor(page))
@@ -169,5 +169,5 @@ export function generalSettingsContent(page: IndexPageContext) {
   .layoutWeight(1)
   .scrollBar(BarState.Auto)
   .edgeEffect(EdgeEffect.Spring)
-  .transition(IndexStateHelpers.fadeTransition(page));
+  .transition(IndexStateHelpers.pageFadeTransition());
 }

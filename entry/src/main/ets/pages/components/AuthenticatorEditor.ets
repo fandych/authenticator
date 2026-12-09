@@ -196,7 +196,7 @@ export function editorContent(page: IndexPageContext) {
           .fontSize(16)
           .backgroundColor('transparent')
           .fontColor(IndexStateHelpers.primaryColor(page))
-          .onClick(() => IndexStateHelpers.animateUiTransition(page, () => page.showEditor = false));
+          .onClick(() => IndexStateHelpers.animatePageTransition(page, () => page.showEditor = false));
         Button(page.editingId.length === 0 ? IndexStateHelpers.tr(page, 'ui_084') : IndexStateHelpers.tr(page, 'ui_180'))
           .height(48)
           .fontSize(16)
@@ -212,6 +212,5 @@ export function editorContent(page: IndexPageContext) {
     .width('100%')
     .height('100%')
     .padding({ left: 16, right: 16 })
-    .backgroundColor(IndexStateHelpers.pageColor(page))
-    .borderRadius({ topLeft: 16, topRight: 16 });
+    .backgroundColor(IndexStateHelpers.pageColor(page));
   }

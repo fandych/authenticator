@@ -77,7 +77,7 @@ export async function acceptMigration(page: IndexPageContext): Promise<void> {
         IndexStateHelpers.showToast(page, IndexStateHelpers.trCount(page, 'migration_imported', [added], [added]));
       }
       IndexStateHelpers.animateUiTransition(page, () => page.showMigrationDialog = false);
-      IndexStateHelpers.animateUiTransition(page, () => page.showEditor = false);
+      IndexStateHelpers.animatePageTransition(page, () => page.showEditor = false);
       page.pendingMigrationAccounts = [];
     } catch (error) {
       IndexStateHelpers.showToast(page, errorMessage(page, error));

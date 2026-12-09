@@ -34,7 +34,7 @@ export function backupSettingsContent(page: IndexPageContext) {
     .layoutWeight(1)
     .scrollBar(BarState.Auto)
     .edgeEffect(EdgeEffect.Spring)
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }
 
 @Builder
@@ -117,5 +117,5 @@ export function iconPacksContent(page: IndexPageContext) {
     .layoutWeight(1)
     .scrollBar(BarState.Auto)
     .edgeEffect(EdgeEffect.Spring)
-    .transition(IndexStateHelpers.fadeTransition(page));
+    .transition(IndexStateHelpers.pageFadeTransition());
   }

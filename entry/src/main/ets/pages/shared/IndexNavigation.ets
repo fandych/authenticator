@@ -57,7 +57,7 @@ export function titleBarOptions(page: IndexPageContext): HdsNavigationTitleBarOp
       backIcon: page.showGuide || (!isHome && page.settingsPage !== 'main') ? {
         icon: $rawfile('mdi-arrow-left.svg'),
         label: IndexStateHelpers.tr(page, 'ui_103'),
-        action: () => IndexStateHelpers.animateUiTransition(page, () => {
+        action: () => IndexStateHelpers.animatePageTransition(page, () => {
           if (page.showGuide) {
             page.showGuide = false;
           } else {
@@ -67,13 +67,13 @@ export function titleBarOptions(page: IndexPageContext): HdsNavigationTitleBarOp
       } : undefined
     },
     style: {
-      originalStyle: isHome ? {
+      originalStyle: {
         backgroundStyle: { backgroundColor: IndexStateHelpers.pageColor(page) },
         contentStyle: {
           titleStyle: { mainTitleColor: IndexStateHelpers.primaryTextColor(page) },
           menuStyle: { iconColor: IndexStateHelpers.primaryTextColor(page) }
         }
-      } : undefined,
+      },
       scrollEffectStyle: isHome ? {
         contentStyle: {
           titleStyle: { mainTitleColor: IndexStateHelpers.primaryTextColor(page) },

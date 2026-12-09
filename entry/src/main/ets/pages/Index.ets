@@ -1,5 +1,4 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { curves } from '@kit.ArkUI';
 import {
   HdsNavigation,
   HdsNavigationTitleMode,
@@ -42,6 +41,8 @@ import * as AccountActions from './actions/AccountActions';
 import * as AccountIconActions from './actions/AccountIconActions';
 import * as BackupActions from './actions/BackupActions';
 import * as QrCodeActions from './actions/QrCodeActions';
+import { statusBarDimming, updateStatusBar } from './shared/SystemAppearance';
+import { PAGE_TRANSITION_DURATION } from './shared/PageMotion';
 
 @Entry
 @Component
@@ -49,20 +50,20 @@ struct Index {
   @StorageLink('localeRevision') localeRevision: number = 0;
   @StorageLink('effectiveColorMode') @Watch('onColorModeChange') effectiveColorMode: number = -1;
   @State vault: VaultData = emptyVault();
-  @State darkMode: boolean = false;
+  @State @Watch('onStatusBarChange') darkMode: boolean = false;
   @State themeMode: ThemeMode = 'system';
   @State nowSeconds: number = Math.floor(Date.now() / 1000);
   @State searchText: string = '';
   @State selectedCategoryId: string = '';
   @State selectedTabIndex: number = 0;
-  @State showAddMenu: boolean = false;
+  @State @Watch('onStatusBarChange') showAddMenu: boolean = false;
   @State showSortMenu: boolean = false;
-  @State showImportMenu: boolean = false;
+  @State @Watch('onStatusBarChange') showImportMenu: boolean = false;
   @State showGuide: boolean = false;
   @State guideExpandedQuestion: string = '';
   @State homeScrollOffset: number = 0;
-  @State reorderId: string = '';
-  @State categoryAssignmentId: string = '';
+  @State @Watch('onStatusBarChange') reorderId: string = '';
+  @State @Watch('onStatusBarChange') categoryAssignmentId: string = '';
   @State showAdvancedOptions: boolean = false;
   @State showTypeOptions: boolean = false;
   @State settingsPage: string = 'main';
@@ -75,19 +76,19 @@ struct Index {
   @State lockOrdering: boolean = false;
   @State cardSize: AuthenticatorCardSize = DEFAULT_CARD_SIZE;
   @State cardLayout: AuthenticatorCardLayout = DEFAULT_CARD_LAYOUT;
-  @State showEditor: boolean = false;
-  @State showUriEditor: boolean = false;
-  @State showPasswordDialog: boolean = false;
-  @State showRestoreDialog: boolean = false;
-  @State showDeleteDialog: boolean = false;
-  @State showMigrationDialog: boolean = false;
-  @State showIconPicker: boolean = false;
-  @State showQrCodeDialog: boolean = false;
-  @State showQrCopyWarning: boolean = false;
-  @State showUrlExportWarning: boolean = false;
-  @State showIconPackDeleteDialog: boolean = false;
-  @State isBackupBusy: boolean = false;
-  @State isIconPackBusy: boolean = false;
+  @State @Watch('onStatusBarChange') showEditor: boolean = false;
+  @State @Watch('onStatusBarChange') showUriEditor: boolean = false;
+  @State @Watch('onStatusBarChange') showPasswordDialog: boolean = false;
+  @State @Watch('onStatusBarChange') showRestoreDialog: boolean = false;
+  @State @Watch('onStatusBarChange') showDeleteDialog: boolean = false;
+  @State @Watch('onStatusBarChange') showMigrationDialog: boolean = false;
+  @State @Watch('onStatusBarChange') showIconPicker: boolean = false;
+  @State @Watch('onStatusBarChange') showQrCodeDialog: boolean = false;
+  @State @Watch('onStatusBarChange') showQrCopyWarning: boolean = false;
+  @State @Watch('onStatusBarChange') showUrlExportWarning: boolean = false;
+  @State @Watch('onStatusBarChange') showIconPackDeleteDialog: boolean = false;
+  @State @Watch('onStatusBarChange') isBackupBusy: boolean = false;
+  @State @Watch('onStatusBarChange') isIconPackBusy: boolean = false;
   @State editor: AuthenticatorRecord = createAuthenticator();
   @State editingId: string = '';
   @State uriText: string = '';
@@ -140,6 +141,12 @@ struct Index {
   aboutToAppear(): void {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     try {
+      IndexStateHelpers.refreshSystemTheme(this);
+    } catch (error) {
+      console.error(`Unable to read system theme: ${JSON.stringify(error)}`);
+    }
+    this.onStatusBarChange();
+    try {
       this.appVersion = bundleManager.getBundleInfoForSelfSync(
         bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
     } catch (error) {
@@ -158,6 +165,19 @@ struct Index {
         this.effectiveColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT)) {
       this.darkMode = this.effectiveColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
     }
+  }
+
+  onStatusBarChange(): void {
+    const underlyingLayers = this.showEditor ? 0 : Number(this.showAddMenu) + Number(this.showImportMenu) +
+      Number(this.reorderId.length > 0) + Number(this.categoryAssignmentId.length > 0);
+    const standardLayers = underlyingLayers +
+      Number(this.showIconPicker) + Number(this.showQrCodeDialog) +
+      Number(this.isBackupBusy || this.isIconPackBusy);
+    const strongLayers = Number(this.showUriEditor) +
+      Number(this.showPasswordDialog) + Number(this.showRestoreDialog) + Number(this.showDeleteDialog) +
+      Number(this.showMigrationDialog) + Number(this.showIconPackDeleteDialog) +
+      Number(this.showQrCopyWarning) + Number(this.showUrlExportWarning);
+    updateStatusBar(this.darkMode, false, statusBarDimming(standardLayers, strongLayers));
   }
 
   aboutToDisappear(): void {
@@ -194,7 +214,7 @@ struct Index {
       IndexStateHelpers.animateUiTransition(this, () => this.showUriEditor = false);
       this.uriText = '';
     } else if (this.showEditor) {
-      IndexStateHelpers.animateUiTransition(this, () => this.showEditor = false);
+      IndexStateHelpers.animatePageTransition(this, () => this.showEditor = false);
     } else if (this.categoryAssignmentId.length > 0) {
       IndexStateHelpers.animateUiTransition(this, () => this.categoryAssignmentId = '');
     } else if (this.reorderId.length > 0) {
@@ -202,13 +222,13 @@ struct Index {
     } else if (this.showSortMenu) {
       IndexStateHelpers.animateUiTransition(this, () => this.showSortMenu = false);
     } else if (this.showGuide) {
-      IndexStateHelpers.animateUiTransition(this, () => this.showGuide = false);
+      IndexStateHelpers.animatePageTransition(this, () => this.showGuide = false);
     } else if (this.showImportMenu) {
       IndexStateHelpers.animateUiTransition(this, () => this.showImportMenu = false);
     } else if (this.showAddMenu) {
       IndexStateHelpers.animateUiTransition(this, () => this.showAddMenu = false);
     } else if (this.selectedTabIndex === 1 && this.settingsPage !== 'main') {
-      IndexStateHelpers.animateUiTransition(this, () => this.settingsPage = 'main');
+      IndexStateHelpers.animatePageTransition(this, () => this.settingsPage = 'main');
     } else if (this.selectedTabIndex === 1) {
       this.tabsController.changeIndex(0);
     } else if (this.searchText.length > 0) {
@@ -220,9 +240,9 @@ struct Index {
   }
 
   pageTransition() {
-    PageTransitionEnter({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionEnter({ duration: PAGE_TRANSITION_DURATION, curve: Curve.Linear })
       .opacity(0)
-    PageTransitionExit({ duration: 350, curve: curves.springMotion(0.35, 1, 0) })
+    PageTransitionExit({ duration: PAGE_TRANSITION_DURATION, curve: Curve.Linear })
       .opacity(0)
   }
 
@@ -260,6 +280,7 @@ struct Index {
               }));
           }
           .barOverlap(true)
+          .animationDuration(PAGE_TRANSITION_DURATION)
           .vertical(false)
           .barPosition(BarPosition.End)
           .barFloatingStyle({
@@ -319,13 +340,13 @@ struct Index {
       }
       if (this.showEditor) {
         Column() {
-          Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animateUiTransition(this, () => this.showEditor = false));
+          Blank().layoutWeight(1).onClick(() => IndexStateHelpers.animatePageTransition(this, () => this.showEditor = false));
           buildEditorContent(this);
         }
         .width('100%')
         .height('100%')
         .backgroundColor('#99000000')
-        .transition(IndexStateHelpers.fadeTransition(this));
+        .transition(IndexStateHelpers.pageFadeTransition());
       }
       if (this.showUriEditor) {
         buildUriEditorSheet(this);
